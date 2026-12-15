@@ -75,6 +75,47 @@
   .portada .msg { font-size:14px; color:#FFE3E0; min-height:20px; }
   .cargando { padding:40px 20px; text-align:center; color:var(--gris); }
   .oculto { display:none !important; }
+
+  /* El festival: muros */
+  .muros { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .muro { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:6px; cursor:pointer; text-align:left; font:inherit; color:inherit; }
+  .muro svg { width:100%; height:auto; display:block; }
+  .muro .n { font-size:14px; font-weight:700; }
+  .barra { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--gris); }
+  .barra span.t { width:44px; }
+  .barra i { flex:1; height:6px; border-radius:3px; background:#ECE8E2; }
+  .frena { font-size:11px; font-weight:700; color:var(--rojo); }
+  .etapas { display:flex; gap:6px; }
+  .etapas div { flex:1; display:flex; flex-direction:column; gap:4px; font-size:11px; color:var(--gris); }
+  .etapas b { height:6px; border-radius:3px; background:#E4DED5; display:block; }
+  .etapas .si b { background:var(--acento); } .etapas .si { color:var(--tinta); }
+  .camino { border-top:4px solid var(--acento); }
+  .camino.art { border-top-color:#C24A3C; }
+  .req { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-top:1px solid #EFEAE3; }
+  .req .ic { width:20px; height:20px; flex:none; border-radius:50%; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .muestra { background:var(--ambarSuave); color:var(--ambar); border-radius:10px; padding:8px 12px; font-size:12px; }
+  .hito { grid-template-columns:1fr 1fr; } .hito .oscura { grid-column:1 / -1; }
+  .muroTop { display:flex; flex-direction:column; gap:12px; }
+  .muroCols, .muroLado { display:flex; flex-direction:column; gap:12px; }
+  /* Computadora */
+  @media (min-width: 1000px) {
+    nav { top:0; bottom:0; right:auto; width:220px; border-top:0; border-right:1px solid var(--borde); flex-direction:column; justify-content:flex-start; padding:20px 14px; }
+    nav::before { content:'Glifos'; font-family:"Space Grotesk",sans-serif; font-size:22px; font-weight:700; padding:0 8px 16px; }
+    nav .dentro { display:flex; flex-direction:column; gap:4px; }
+    nav button { height:40px; text-align:left; padding:0 12px; border-radius:8px; font-size:14px; }
+    nav button.activo { background:var(--suave); color:var(--acento2); }
+    .burbuja { position:static; float:right; margin-top:2px; }
+    .app { max-width:none; margin:0 0 0 220px; }
+    header, .subnav { padding-left:32px; padding-right:32px; }
+    main { padding:12px 32px 40px; max-width:1180px; }
+    #lista { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+    .hito { grid-template-columns:1.6fr 1fr 1fr; } .hito .oscura { grid-column:auto; }
+    .muros { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .muroTop { flex-direction:row; align-items:center; gap:24px; }
+    .muroTop .dib { width:260px; flex:none; }
+    .muroGrid { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
+    .muroCols { display:grid; grid-template-columns:1fr 1fr; align-items:start; }
+  }
 </style>
 </head>
 <body>
@@ -199,7 +240,7 @@ async function arrancar() {
 
 function armarNav(resumen) {
   const items = esDireccion()
-    ? [['inicio','Inicio'], ['tareas','Tareas'], ['pagos','Pagos', resumen && (resumen.porAprobar + resumen.porPagar)], ['acuerdos','Acuerdos'], ['artistas','Artistas']]
+    ? [['inicio','Inicio'], ['festival','El festival'], ['tareas','Tareas'], ['pagos','Pagos', resumen && (resumen.porAprobar + resumen.porPagar)], ['acuerdos','Acuerdos'], ['artistas','Artistas']]
     : YO.nivel === 'Director de área' ? [['tareas','Tareas'], ['solicitar','Pedir pago'], ['historial','Mis pagos']]
     : [['tareas','Mis tareas'], ['historial','Mis pagos']];
   if (!esDireccion() && VER_ARTISTAS) items.push(['artistas','Artistas']);
@@ -218,7 +259,7 @@ function marcarNav(v) {
 
 function ir(v) {
   ({ inicio: () => arrancar(), pagos: verAprobar, aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar,
-     historial: verHistorial, tareas: () => verTareas(), artistas: verArtistas }[v])();
+     historial: verHistorial, tareas: () => verTareas(), artistas: verArtistas, festival: verFestival }[v])();
 }
 
 function cabecera(titulo, sub) {
@@ -779,6 +820,99 @@ async function arrancarSilencioso(vista) {
 }
 
 arrancar();
+
+/* ───────── El festival: muros (vista de prueba con datos de ejemplo) ───────── */
+const ETAPAS = ['Sin empezar', 'Boceto', 'Listo para pintar', 'Pintando', 'Pintado'];
+const EJ_LUGAR = [['Autorización del propietario','Lista','Acta firmada · Trámites y comunidades'],['Permiso municipal','Bloqueada','Falta definir el municipio de la zona'],['Boceto y medidas','En curso','Artista envía boceto · vence 31 ene'],['Equipo de altura reservado','Pendiente','Recurso: grúa en alquiler · 22 feb al 1 mar'],['Materiales en sitio','Pendiente','Recurso: pintura · según ficha técnica']];
+const EJ_ART = [['Acuerdo confirmado','Lista','Confirmado · 2 artistas'],['Ficha técnica','Lista','Colores, litros, asistentes y horario'],['Vuelo','En curso','Llegan 18 feb'],['Hospedaje','Pendiente','Recurso: convenio hotel'],['Traslados','Pendiente','Aeropuerto + diario al muro'],['Comidas y viáticos','Pendiente','Por persona y día']];
+const MUROS = [
+  ['M01','Caribe','fachada','Zona 1',4,5,6,''],['M02','Yubia','fachada','Zona 2',2,5,6,''],['M03','Os Gemeos','fachada','Zona 3',1,1,2,'Permiso'],
+  ['M04','Angurria','fachada','Zona 4',1,2,3,''],['M05','Pantone','fachada','Zona 5',0,1,1,'Sin ficha técnica'],
+  ['M06','Uh Caribe','calle','Zona 1',2,5,6,''],['M07','Theo','calle','Zona 2',1,3,4,'Permiso'],['M08','Dania','calle','Zona 3',1,2,4,''],
+  ['M09','Macabro','calle','Zona 4',0,1,2,''],['M10','Soy Melss','calle','Zona 5',0,0,1,'']].map(m => ({ id:m[0], nombre:m[1], tipo:m[2], zona:m[3], etapa:m[4], lugar:m[5], art:m[6], frena:m[7] }));
+function dibMuro(etapa, tipo) {
+  const h = tipo === 'fachada' ? 96 : 60, w = 176;
+  const fondo = etapa >= 4 ? '<rect x="22" y="12" width="132" height="' + (h - 22) + '" fill="#0F6E74"/><circle cx="88" cy="' + (h / 2) + '" r="14" fill="#F2B33D"/><path d="M22 ' + (h - 24) + ' q33 -20 66 0 t66 0 v14 h-132z" fill="#E86A5C"/>'
+    : etapa >= 2 ? '<path d="M30 ' + (h - 20) + ' q29 -40 58 0 t58 0" stroke="#0F6E74" stroke-width="2" fill="none"/>'
+    : etapa >= 1 ? '<path d="M40 ' + (h - 20) + ' q24 -40 48 0 t48 0" stroke="#3D3832" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/>' : '';
+  return `<svg viewBox="0 0 ${w} ${h}"><rect x="18" y="8" width="140" height="${h - 14}" fill="#ECE8E2" stroke="#C9C1B6"/>${fondo}<line x1="4" y1="${h - 6}" x2="172" y2="${h - 6}" stroke="#C9C1B6" stroke-width="2"/></svg>`;
+}
+function barraM(t, n, tot, c) {
+  return `<div class="barra"><span class="t">${t}</span>${Array.from({ length: tot }, (_, i) => `<i style="${i < n ? 'background:' + c : ''}"></i>`).join('')}</div>`;
+}
+function chipEtapa(e) {
+  const c = ['Pendiente', 'Solicitada', 'Aprobada', 'Aprobada', 'Lista'][e];
+  return `<span class="chip ${c}" style="align-self:flex-start;font-size:11px;padding:2px 8px">${ETAPAS[e]}</span>`;
+}
+function tarjetaMuro(m) {
+  return `<button class="muro" data-m="${m.id}">${dibMuro(m.etapa, m.tipo)}<div class="n">${esc(m.nombre)}</div>${chipEtapa(m.etapa)}
+    ${barraM('Lugar', m.lugar, 5, 'var(--acento)')}${barraM('Artista', m.art, 6, '#E86A5C')}
+    ${m.frena ? `<div class="frena">● Frena: ${esc(m.frena)}</div>` : ''}</button>`;
+}
+function verFestival() {
+  marcarNav('festival');
+  const listos = MUROS.filter(m => m.etapa >= 2).length;
+  const L = MUROS.reduce((a, m) => a + m.lugar, 0), A = MUROS.reduce((a, m) => a + m.art, 0);
+  app.innerHTML = cabecera('El festival', '10 muros · conversatorio · 5 al 7 de marzo de 2027') + `<main>
+    <div class="muestra">Vista de prueba con datos de ejemplo. Todavía no lee la hoja.</div>
+    <div class="tres hito">
+      <div class="oscura" style="padding:14px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Próximo hito · 15 feb</div>
+        <div class="monto" style="font-size:18px">${listos} de 10 muros listos para pintar</div></div>
+      <div class="tarjeta"><h2>Lugar</h2><div class="monto" style="font-size:20px;color:var(--acento)">${L}/50</div></div>
+      <div class="tarjeta"><h2>Artistas</h2><div class="monto" style="font-size:20px;color:#C24A3C">${A}/60</div></div>
+    </div>
+    <h2>Fachadas</h2><div class="muros">${MUROS.filter(m => m.tipo === 'fachada').map(tarjetaMuro).join('')}</div>
+    <h2>Murales de calle</h2><div class="muros">${MUROS.filter(m => m.tipo === 'calle').map(tarjetaMuro).join('')}</div>
+  </main>`;
+  conectarSalir();
+  app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => verMuro(b.dataset.m));
+}
+function reqs(lista, n) {
+  const sty = { Lista: ['var(--verdeSuave)', 'var(--verde)', '✓'], Bloqueada: ['var(--rojoSuave)', 'var(--rojo)', '!'], 'En curso': ['var(--suave)', 'var(--acento2)', '…'], Pendiente: ['#ECE8E2', '#3D3832', ''] };
+  return lista.map((r, i) => {
+    const e = i < n ? 'Lista' : r[1] === 'Lista' ? 'Pendiente' : r[1];
+    const [bg, fg, ic] = sty[e];
+    return `<div class="req"><span class="ic" style="background:${bg};color:${fg}">${ic}</span><div style="flex:1">
+      <div class="fila"><span class="titulo" style="font-size:14px">${esc(r[0])}</span><span style="font-size:11px;font-weight:700;color:${fg}">${e}</span></div>
+      <div class="sub" style="font-size:12px">${esc(r[2])}</div></div></div>`;
+  }).join('');
+}
+function verMuro(id) {
+  const m = MUROS.find(x => x.id === id);
+  app.innerHTML = cabecera(m.nombre, (m.tipo === 'fachada' ? 'Fachada' : 'Mural de calle') + ' · ' + m.zona) + `<main>
+    <button class="enlace" id="volver">← El festival</button>
+    <div class="muestra">Vista de prueba con datos de ejemplo.</div>
+    <div class="muroTop">
+      <div class="tarjeta dib" style="padding:10px">${dibMuro(m.etapa, m.tipo).replace('<svg ', '<svg style="width:100%;height:auto" ')}</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+        <div class="etapas">${ETAPAS.map((e, i) => `<div class="${i <= m.etapa ? 'si' : ''}"><b></b>${e}</div>`).join('')}</div>
+        ${m.frena ? `<div class="alerta"><b>Lo que frena este muro:</b> ${esc(m.frena)}.</div>` : ''}
+        <div class="dos"><button class="boton linea" style="height:44px;font-size:14px">Descargar PDF</button><button class="boton" style="height:44px;font-size:14px">+ Agregar tarea</button></div>
+      </div>
+    </div>
+    <div class="muroGrid">
+      <div class="muroCols">
+        <div class="tarjeta camino"><div class="fila"><h2 style="color:var(--acento)">El lugar</h2><b style="font-size:13px">${m.lugar} de 5</b></div>${reqs(EJ_LUGAR, m.lugar)}</div>
+        <div class="tarjeta camino art"><div class="fila"><h2 style="color:#C24A3C">Los artistas</h2><b style="font-size:13px">${m.art} de 6</b></div>${reqs(EJ_ART, m.art)}</div>
+      </div>
+      <div class="muroLado">
+        <div class="tarjeta"><h2>Recursos de este muro</h2>
+          <div class="req"><div style="flex:1"><div class="fila"><b style="font-size:13px">Equipo de altura</b><span class="frena">Choque de fechas</span></div><div class="sub" style="font-size:12px">Alquiler · 22 feb al 1 mar</div></div></div>
+          <div class="req"><div style="flex:1"><div class="fila"><b style="font-size:13px">Pintura</b><span style="font-size:11px;font-weight:700;color:var(--ambar)">Por pedir</span></div><div class="sub" style="font-size:12px">Compra masiva · litros según ficha</div></div></div>
+          <div class="req"><div style="flex:1"><div class="fila"><b style="font-size:13px">Hotel</b><span style="font-size:11px;font-weight:700;color:var(--verde)">Reservado</span></div><div class="sub" style="font-size:12px">Convenio · llegada a salida</div></div></div>
+        </div>
+        <div class="tarjeta"><h2>Bitácora del muro</h2>
+          <div style="font-size:13px;line-height:1.45"><b>Ana</b> · hoy 10:42<br>La alcaldía pide carta del condominio. La llevo el jueves.</div>
+          <div style="font-size:13px;line-height:1.45"><b>Isis</b> · ayer<br><span style="color:var(--acento);font-weight:700">@Ronald</span> ¿hablamos con el administrador?</div>
+          <input placeholder="Escribe una nota…" style="height:40px;border-radius:20px;font-size:14px">
+        </div>
+      </div>
+    </div>
+  </main>`;
+  conectarSalir();
+  document.getElementById('volver').onclick = verFestival;
+  window.scrollTo(0, 0);
+}
 </script>
 </body>
 </html>
