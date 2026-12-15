@@ -263,5 +263,5 @@ function avisarAsignacion_(f) {
   const fecha = f[T.FECHA - 1] instanceof Date ? Utilities.formatDate(f[T.FECHA - 1], 'America/Caracas', 'dd/MM/yyyy') : 'sin fecha';
   avisar_([f[T.RESPONSABLE - 1]], 'Glifos · Tienes una tarea: ' + f[T.TAREA - 1],
     'Te asignaron una tarea en ' + f[T.ZONA - 1] + ':\n' + f[T.TAREA - 1] + '\nFecha límite: ' + fecha +
-    '\n\nEntra a la app para verla y marcar su estado:\n' + ScriptApp.getService().getUrl());
+    '\n\nEntra a la app para verla y marcar su estado:\n' + APP_URL);
 }

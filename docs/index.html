@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glifos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap">
+<style>
+  :root { --tinta:#1A1714; --fondo:#F6F3EE; --borde:#E4DED5; --gris:#6B645C; --acento:#0F6E74; --acento2:#0A5257;
+          --suave:#D6EEEE; --rojo:#8C1D17; --rojoSuave:#FBE3E1; --ambar:#7A4B00; --ambarSuave:#FDF0D5;
+          --verde:#1E5631; --verdeSuave:#DFF0E4; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--tinta); font-family:Inter, system-ui, sans-serif; }
+  .app { max-width:560px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
+  header { padding:20px 20px 8px; display:flex; justify-content:space-between; align-items:flex-end; gap:12px; }
+  h1 { margin:0; font-family:Unbounded, sans-serif; font-size:24px; font-weight:700; line-height:1.15; }
+  h2 { margin:0; font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--gris); }
+  main { padding:8px 20px 96px; display:flex; flex-direction:column; gap:12px; flex:1; }
+  .sub { font-size:13px; color:var(--gris); }
+  .chip { font-size:12px; font-weight:600; border-radius:999px; padding:4px 10px; white-space:nowrap; display:inline-block; }
+  .chip.oscuro { background:var(--tinta); color:#fff; }
+  .chip.Solicitada { background:var(--ambarSuave); color:var(--ambar); }
+  .chip.Aprobada { background:var(--suave); color:var(--acento2); }
+  .chip.Pagada { background:var(--verdeSuave); color:var(--verde); }
+  .chip.Rechazada { background:var(--rojoSuave); color:var(--rojo); }
+  .chip.Programada { background:#ECE8E2; color:#5C554D; }
+  .chip.Enviado { background:var(--ambarSuave); color:var(--ambar); }
+  .chip.Confirmado { background:var(--verdeSuave); color:var(--verde); }
+  .chip.Anulado { background:var(--rojoSuave); color:var(--rojo); }
+  .chip.Pendiente { background:#ECE8E2; color:#5C554D; }
+  .chip.Encurso { background:var(--suave); color:var(--acento2); }
+  .chip.Bloqueada { background:var(--rojoSuave); color:var(--rojo); }
+  .chip.Lista { background:var(--verdeSuave); color:var(--verde); }
+  .subnav { display:flex; gap:8px; overflow-x:auto; padding:4px 20px 0; }
+  .subnav button { height:34px; padding:0 14px; border:1px solid var(--borde); border-radius:999px; background:#fff; font:inherit; font-size:13px; font-weight:600; color:var(--tinta); white-space:nowrap; cursor:pointer; }
+  .subnav button.activo { background:var(--tinta); border-color:var(--tinta); color:#fff; }
+  .atraso { color:var(--rojo); font-weight:700; }
+  .check2 { display:flex; gap:10px; align-items:flex-start; }
+  .check2 input { width:22px; height:22px; flex:none; margin-top:2px; }
+  .tarjeta { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px; }
+  .tarjeta.click { cursor:pointer; text-align:left; font:inherit; color:inherit; width:100%; }
+  .fila { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .titulo { font-size:15px; font-weight:600; line-height:1.3; }
+  .monto { font-family:Unbounded, sans-serif; font-weight:700; }
+  .oscura { background:var(--tinta); color:#fff; border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:10px; }
+  .oscura .sub { color:#CFC8BF; }
+  .tres { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .dos { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+  .alerta { background:var(--rojoSuave); color:#5C1712; border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.45; }
+  .ok { background:var(--verdeSuave); color:var(--verde); border-radius:12px; padding:12px 14px; font-size:14px; }
+  label { font-size:13px; font-weight:600; display:block; margin-bottom:6px; }
+  input, select, textarea { width:100%; height:48px; border:1px solid #D6CFC5; border-radius:10px; background:#fff; padding:0 12px;
+                            font:inherit; font-size:16px; color:var(--tinta); }
+  textarea { height:84px; padding:10px 12px; resize:vertical; }
+  input[type=file] { height:auto; padding:12px; border-style:dashed; }
+  .boton { height:52px; border:0; border-radius:10px; background:var(--acento); color:#fff; font:inherit; font-size:16px; font-weight:600; width:100%; cursor:pointer; }
+  .boton:disabled { opacity:.5; }
+  .boton.linea { background:transparent; color:var(--tinta); border:1.5px solid var(--tinta); }
+  .boton.verde { background:#1E7A3E; }
+  .opciones { display:flex; flex-wrap:wrap; gap:8px; }
+  .opciones button { height:40px; padding:0 14px; border:1px solid #D6CFC5; border-radius:999px; background:#fff; font:inherit; font-size:14px; font-weight:600; color:var(--tinta); cursor:pointer; }
+  .opciones button.activo { background:var(--acento); border-color:var(--acento); color:#fff; }
+  .ayuda { font-size:12px; color:#6F6A64; margin-top:6px; }
+  .paso { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--acento); margin-bottom:4px; }
+  .enlace { background:none; border:0; color:var(--acento); font:inherit; font-size:14px; font-weight:600; padding:8px 0; cursor:pointer; text-align:left; }
+  nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--borde); display:flex; justify-content:center; }
+  nav .dentro { max-width:560px; width:100%; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
+  nav button { height:64px; border:0; background:none; font:inherit; font-size:12px; font-weight:500; color:#5C554D; cursor:pointer; position:relative; }
+  nav button.activo { color:var(--acento); font-weight:700; }
+  .burbuja { position:absolute; top:10px; margin-left:4px; background:var(--rojo); color:#fff; border-radius:999px; font-size:10px; padding:1px 6px; }
+  .portada { background:var(--acento); color:#fff; min-height:100vh; padding:56px 28px 40px; display:flex; flex-direction:column; }
+  .portada h1 { font-size:56px; line-height:1; margin-top:12px; }
+  .portada input { margin-bottom:12px; }
+  .portada .boton { background:#fff; color:var(--tinta); }
+  .portada .msg { font-size:14px; color:#FFE3E0; min-height:20px; }
+  .cargando { padding:40px 20px; text-align:center; color:var(--gris); }
+  .oculto { display:none !important; }
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="cargando">Cargando…</div></div>
+<nav id="nav" class="oculto"><div class="dentro" id="navDentro"></div></nav>
+
+<script>
+/* ───────── Estado ───────── */
+let TOKEN = leerToken();
+let YO = null;
+let VISTA = '';
+let VER_ARTISTAS = false;
+const GRUPO_PAGOS = ['aprobar', 'pagar', 'solicitar', 'historial'];
+const app = document.getElementById('app');
+
+function leerToken() { try { return localStorage.getItem('glifos_token') || ''; } catch (e) { return ''; } }
+function guardarToken(t) {
+  TOKEN = t;
+  try { t ? localStorage.setItem('glifos_token', t) : localStorage.removeItem('glifos_token'); } catch (e) {}
+}
+
+const API = 'https://script.google.com/macros/s/AKfycbymE7nJ0C-kB-pDCqgno38IdBhIZXfCGdGlUgQ4rrBh_V-m4jf6IKaxXlGbTfFCn_AzLA/exec';
+/** Llama al servidor (Apps Script) y devuelve una promesa. Si la sesión venció, vuelve a la entrada. */
+async function llamar(fn, args) {
+  let r;
+  try {
+    const res = await fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) });
+    r = await res.json();
+  } catch (e) { throw new Error('No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.'); }
+  if (!r.ok) throw new Error(r.error || 'Algo salió mal.');
+  return r.data;
+}
+function srv(fn) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  return llamar(fn, args).catch(function (e) {
+    if (String(e && e.message).indexOf('SESION') >= 0) { guardarToken(''); pantallaEntrada(); return new Promise(function () {}); }
+    throw e;
+  });
+}
+
+const usd = n => (Number(n) || 0).toLocaleString('es-VE', { maximumFractionDigits: 0 });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const esDireccion = () => YO && YO.nivel === 'Dirección';
+
+/* ───────── Entrada ───────── */
+function pantallaEntrada(msg) {
+  document.getElementById('nav').classList.add('oculto');
+  app.innerHTML = `
+    <div class="portada">
+      <div style="font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase">Plataforma de producción</div>
+      <h1>Glifos</h1>
+      <div style="margin-top:16px;font-size:15px;color:#D6EEEE">Caracas · 5 al 7 de marzo de 2027</div>
+      <div style="margin-top:auto">
+        <div id="paso1">
+          <label for="correo" style="color:#fff">Tu correo</label>
+          <input id="correo" type="email" autocomplete="email" placeholder="correo@ejemplo.com">
+          <button class="boton" id="pedir">Recibir código</button>
+          <button class="enlace" id="yaTengo" style="color:#fff">Ya tengo un código</button>
+        </div>
+        <div id="paso2" class="oculto">
+          <label for="codigo" style="color:#fff">Código que te llegó al correo</label>
+          <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+          <button class="boton" id="entrar">Entrar</button>
+          <button class="enlace" id="reenviar" style="color:#fff">Reenviar código</button>
+          <button class="enlace" id="otro" style="color:#fff">Usar otro correo</button>
+        </div>
+        <p class="msg" id="msg">${esc(msg || '')}</p>
+      </div>
+    </div>`;
+  const m = document.getElementById('msg');
+  document.getElementById('pedir').onclick = async function () {
+    const correo = document.getElementById('correo').value;
+    this.disabled = true; m.textContent = 'Enviando…';
+    try {
+      const r = await srv('pedirCodigo', correo);
+      if (!r.ok) { m.textContent = r.msg; this.disabled = false; return; }
+      document.getElementById('paso1').classList.add('oculto');
+      document.getElementById('paso2').classList.remove('oculto');
+      m.textContent = r.msg || 'Revisa tu correo.';
+      document.getElementById('codigo').focus();
+    } catch (e) { m.textContent = e.message; this.disabled = false; }
+  };
+  document.getElementById('entrar').onclick = async function () {
+    this.disabled = true; m.textContent = 'Verificando…';
+    try {
+      const r = await srv('verificarCodigo', document.getElementById('correo').value, document.getElementById('codigo').value);
+      if (!r.ok) { m.textContent = r.msg; this.disabled = false; return; }
+      guardarToken(r.token); arrancar();
+    } catch (e) { m.textContent = e.message; this.disabled = false; }
+  };
+  document.getElementById('otro').onclick = () => pantallaEntrada();
+  document.getElementById('yaTengo').onclick = () => {
+    if (!document.getElementById('correo').value) { m.textContent = 'Escribe tu correo primero.'; return; }
+    document.getElementById('paso1').classList.add('oculto');
+    document.getElementById('paso2').classList.remove('oculto');
+    m.textContent = ''; document.getElementById('codigo').focus();
+  };
+  document.getElementById('reenviar').onclick = async function () {
+    this.disabled = true; m.textContent = 'Enviando…';
+    try { const r = await srv('pedirCodigo', document.getElementById('correo').value); m.textContent = r.msg || 'Listo, revisa tu correo (también Spam).'; }
+    catch (e) { m.textContent = e.message; }
+    this.disabled = false;
+  };
+  try { const c = localStorage.getItem('glifos_correo'); if (c) document.getElementById('correo').value = c; } catch (e) {}
+  document.getElementById('correo').addEventListener('change', e => { try { localStorage.setItem('glifos_correo', e.target.value); } catch (x) {} });
+}
+
+/* ───────── Arranque y navegación ───────── */
+async function arrancar() {
+  if (!TOKEN) return pantallaEntrada();
+  guardarToken(TOKEN);
+  app.innerHTML = '<div class="cargando">Cargando…</div>';
+  try {
+    const d = await srv('iniciar', TOKEN);
+    YO = d.usuario;
+    VER_ARTISTAS = !!d.verArtistas;
+    armarNav(d.resumen);
+    if (esDireccion()) verInicio(d.resumen);
+    else verTareas();
+  } catch (e) { app.innerHTML = `<div class="cargando">${esc(e.message)}</div>`; }
+}
+
+function armarNav(resumen) {
+  const items = esDireccion()
+    ? [['inicio','Inicio'], ['tareas','Tareas'], ['pagos','Pagos', resumen && (resumen.porAprobar + resumen.porPagar)], ['acuerdos','Acuerdos'], ['artistas','Artistas']]
+    : YO.nivel === 'Director de área' ? [['tareas','Tareas'], ['solicitar','Pedir pago'], ['historial','Mis pagos']]
+    : [['tareas','Mis tareas'], ['historial','Mis pagos']];
+  if (!esDireccion() && VER_ARTISTAS) items.push(['artistas','Artistas']);
+  document.getElementById('navDentro').innerHTML = items.map(i =>
+    `<button data-v="${i[0]}">${i[1]}${i[2] ? `<span class="burbuja">${i[2]}</span>` : ''}</button>`).join('');
+  document.querySelectorAll('#navDentro button').forEach(b => b.onclick = () => ir(b.dataset.v));
+  document.getElementById('nav').classList.remove('oculto');
+}
+
+function marcarNav(v) {
+  VISTA = v;
+  const marca = esDireccion() && GRUPO_PAGOS.indexOf(v) >= 0 ? 'pagos' : v;
+  document.querySelectorAll('#navDentro button').forEach(b => b.classList.toggle('activo', b.dataset.v === marca));
+  window.scrollTo(0, 0);
+}
+
+function ir(v) {
+  ({ inicio: () => arrancar(), pagos: verAprobar, aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar,
+     historial: verHistorial, tareas: () => verTareas(), artistas: verArtistas }[v])();
+}
+
+function cabecera(titulo, sub) {
+  const sub2 = esDireccion() && GRUPO_PAGOS.indexOf(VISTA) >= 0
+    ? `<div class="subnav">${[['aprobar','Aprobar'], ['pagar','Pagar'], ['solicitar','Pedir pago'], ['historial','Historial']]
+        .map(x => `<button data-sub="${x[0]}" class="${x[0] === VISTA ? 'activo' : ''}">${x[1]}</button>`).join('')}</div>` : '';
+  return `<header><div><div class="sub">${esc(sub || YO.nombre)}</div><h1>${esc(titulo)}</h1></div>
+          <button class="enlace" id="salir">Salir</button></header>` + sub2;
+}
+function conectarSalir() {
+  document.getElementById('salir').onclick = async () => { try { await srv('cerrarSesion', TOKEN); } catch (e) {} guardarToken(''); pantallaEntrada(); };
+  document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => ir(b.dataset.sub));
+}
+
+/* ───────── Inicio (Dirección) ───────── */
+function verInicio(r) {
+  marcarNav('inicio');
+  const pct = r.presupuesto ? Math.min(100, Math.round(r.comprometido / r.presupuesto * 100)) : 0;
+  app.innerHTML = cabecera('Inicio', 'Hola, ' + YO.nombre) + `
+    <main>
+      <div class="oscura">
+        <div class="sub" style="letter-spacing:.06em;text-transform:uppercase;font-size:12px">Presupuesto · solo Dirección</div>
+        <div class="monto" style="font-size:28px">${usd(r.presupuesto)} USD</div>
+        <div style="height:8px;background:#3A352F;border-radius:4px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#7FC8C8"></div></div>
+        <div class="tres">
+          <div><div class="sub" style="font-size:11px">Comprometido</div><b>${usd(r.comprometido)}</b></div>
+          <div><div class="sub" style="font-size:11px">Pagado</div><b>${usd(r.pagado)}</b></div>
+          <div><div class="sub" style="font-size:11px">Por repartir</div><b>${usd(r.porRepartir)}</b></div>
+        </div>
+      </div>
+      ${r.adelanto > 0 ? `<div class="alerta"><b>Adelanto necesario: ${usd(r.adelanto)} USD.</b> El dinero de los desembolsos llega después de parte del gasto. Revisa Desembolsos en la hoja.</div>` : ''}
+      ${r.tareas ? `<button class="tarjeta click" data-v="tareas">
+        <div class="fila"><span class="titulo">Tareas</span><span class="sub">${r.tareas.listas} de ${r.tareas.total} listas</span></div>
+        <div class="sub">${r.tareas.atrasadas ? `<span class="atraso">${r.tareas.atrasadas} atrasadas</span> · ` : ''}${r.tareas.bloqueadas ? `<span class="atraso">${r.tareas.bloqueadas} bloqueadas</span> · ` : ''}${Object.keys(r.tareas.porZona).sort().map(z => `${esc(z)}: ${r.tareas.porZona[z].listas}/${r.tareas.porZona[z].total}`).join(' · ') || 'Todavía no hay tareas en el plan'}</div>
+      </button>` : ''}
+      <h2 style="margin-top:4px">Requiere tu acción</h2>
+      <button class="tarjeta click" data-v="aprobar"><div class="fila"><span class="titulo">Solicitudes por aprobar</span><span class="chip Solicitada">${r.porAprobar}</span></div></button>
+      <button class="tarjeta click" data-v="pagar"><div class="fila"><span class="titulo">Aprobadas por pagar</span><span class="chip Aprobada">${r.porPagar}</span></div></button>
+      <button class="tarjeta click" data-v="acuerdos"><div class="fila"><span class="titulo">Acuerdos sin confirmar</span><span class="chip Enviado">${r.acuerdosSinConfirmar || 0}</span></div></button>
+    </main>`;
+  conectarSalir();
+  app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => ir(b.dataset.v));
+}
+
+/* ───────── Tareas ───────── */
+let OPT = null;
+let TFILTRO = { zona: 'Todas', ver: 'plan' };
+
+async function verTareas(mensaje) {
+  marcarNav('tareas');
+  app.innerHTML = cabecera(YO.nivel === 'Equipo' ? 'Mis tareas' : 'Tareas') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const [datos, o] = await Promise.all([srv('listarTareas', TOKEN), OPT ? Promise.resolve(OPT) : srv('opcionesTareas', TOKEN)]);
+  OPT = o;
+  const main = app.querySelector('main');
+  const nombre = c => { const p = o.personas.find(x => x.correo === c); return p ? p.nombre : (c || 'Sin responsable'); };
+  const zonas = ['Todas'].concat(o.zonas);
+  const enZona = t => TFILTRO.zona === 'Todas' || t.zona === TFILTRO.zona;
+  const orden = { 'Bloqueada': 0, 'En curso': 1, 'Pendiente': 2, 'Lista': 3 };
+  const plan = datos.plan.filter(enZona).sort((a, b) => (orden[a.estado] - orden[b.estado]) || String(a.fecha || '9').localeCompare(String(b.fecha || '9')));
+  const sug = datos.sugeridas.filter(enZona);
+  const fmt = iso => iso ? iso.split('-').reverse().join('/') : 'sin fecha';
+  const chipEstado = e => `<span class="chip ${e.replace(' ', '')}">${esc(e)}</span>`;
+
+  main.innerHTML = `
+    ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <div class="opciones" id="zonas">${zonas.map(z => `<button type="button" data-z="${esc(z)}" class="${z === TFILTRO.zona ? 'activo' : ''}">${esc(z)}</button>`).join('')}</div>
+    ${o.puedeOrganizar ? `<div class="dos">
+      <button class="boton ${TFILTRO.ver === 'plan' ? '' : 'linea'}" id="vPlan" style="height:44px;font-size:14px">En el plan (${plan.length})</button>
+      <button class="boton ${TFILTRO.ver === 'sug' ? '' : 'linea'}" id="vSug" style="height:44px;font-size:14px">Sugeridas (${sug.length})</button></div>` : ''}
+    <div id="lista"></div>`;
+  main.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { TFILTRO.zona = b.dataset.z; verTareas(); });
+  if (o.puedeOrganizar) {
+    document.getElementById('vPlan').onclick = () => { TFILTRO.ver = 'plan'; verTareas(); };
+    document.getElementById('vSug').onclick = () => { TFILTRO.ver = 'sug'; verTareas(); };
+  }
+  const lista = document.getElementById('lista');
+  lista.style.cssText = 'display:flex;flex-direction:column;gap:12px';
+
+  if (TFILTRO.ver === 'sug' && o.puedeOrganizar) {
+    lista.innerHTML = sug.length ? `
+      <div class="sub">Marca las que vas a hacer y agrégalas a tu plan. Después asignas responsable y fecha.</div>
+      <div class="dos"><button class="boton linea" id="todas" style="height:44px;font-size:14px">Marcar todas</button>
+        <button class="boton" id="agregar" style="height:44px;font-size:14px">Agregar marcadas</button></div>
+      ${sug.map((t, i) => `<label class="tarjeta check2"><input type="checkbox" data-i="${i}">
+        <div style="display:flex;flex-direction:column;gap:4px"><div class="titulo">${esc(t.tarea)}</div>
+        <div class="sub">${esc(t.zona)} · ${esc(t.area)} · antes de: ${esc(t.limite || '—')}</div>
+        ${t.hecha ? `<div class="sub">Se da por hecha con: ${esc(t.hecha)}</div>` : ''}
+        ${t.nota ? `<div class="sub"><i>${esc(t.nota)}</i></div>` : ''}</div></label>`).join('')}`
+      : '<div class="cargando">No hay tareas sugeridas pendientes en esta zona.</div>';
+    if (sug.length) {
+      document.getElementById('todas').onclick = () => lista.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = true);
+      document.getElementById('agregar').onclick = async function () {
+        const items = [...lista.querySelectorAll('input[type=checkbox]:checked')].map(c => ({ codigo: sug[c.dataset.i].codigo, zona: sug[c.dataset.i].zona }));
+        if (!items.length) return alertar(lista, 'Marca al menos una tarea.');
+        this.disabled = true; this.textContent = 'Agregando…';
+        try { const r = await srv('agregarSugeridas', TOKEN, items); TFILTRO.ver = 'plan'; verTareas(r.agregadas + ' tareas agregadas al plan.'); }
+        catch (e) { alertar(lista, e.message); this.disabled = false; this.textContent = 'Agregar marcadas'; }
+      };
+    }
+    return;
+  }
+
+  lista.innerHTML = `
+    ${o.puedeOrganizar ? '<button class="boton linea" id="nueva" style="height:44px;font-size:14px">+ Nueva tarea</button>' : ''}
+    ${plan.length ? plan.map((t, i) => `
+      <button class="tarjeta click" data-i="${i}">
+        <div class="fila"><span class="titulo">${esc(t.tarea)}</span>${chipEstado(t.estado)}</div>
+        <div class="sub">${esc(t.zona)} · ${esc(t.area)} · ${esc(nombre(t.responsable))}</div>
+        <div class="sub">${t.atrasada ? '<span class="atraso">Atrasada · </span>' : ''}Fecha: ${fmt(t.fecha)}${t.motivo ? ' · Bloqueo: ' + esc(t.motivo) : ''}</div>
+      </button>`).join('') : `<div class="cargando">${o.puedeOrganizar ? 'Todavía no hay tareas en el plan. Revisa las sugeridas para empezar.' : 'No tienes tareas asignadas.'}</div>`}`;
+  if (o.puedeOrganizar) document.getElementById('nueva').onclick = () => formTarea(null, datos.plan);
+  lista.querySelectorAll('[data-i]').forEach(b => b.onclick = () => formTarea(plan[b.dataset.i], datos.plan));
+}
+
+function formTarea(t, todas) {
+  const o = OPT;
+  const main = app.querySelector('main');
+  const organiza = o.puedeOrganizar && (esDireccion() || !t || t.area === YO.area);
+  const unicas = o.personas;
+  const selPersonas = `<select id="resp"><option value="">Sin responsable</option>${unicas.map(p => `<option value="${esc(p.correo)}" ${t && t.responsable === p.correo ? 'selected' : ''}>${esc(p.nombre)} · ${esc(p.area)}</option>`).join('')}</select>`;
+  const otras = todas.filter(x => !t || x.id !== t.id);
+  const selDepende = `<select id="dep"><option value="">Ninguna</option>${otras.map(x => `<option value="${esc(x.id)}" ${t && t.depende === x.id ? 'selected' : ''}>${esc(x.zona)} · ${esc(x.tarea.slice(0, 60))}</option>`).join('')}</select>`;
+  const $ = id => document.getElementById(id);
+
+  if (!t) {
+    main.innerHTML = `
+      <div><div class="paso">Tarea</div><textarea id="tarea" style="height:64px" placeholder="Qué hay que hacer"></textarea></div>
+      <div class="dos"><div><div class="paso">Zona</div><select id="zona">${o.zonas.map(z => `<option ${z === TFILTRO.zona ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></div>
+        <div><div class="paso">Fecha límite</div><input id="fecha" type="date"></div></div>
+      ${esDireccion() ? `<div><div class="paso">Área</div><select id="area">${o.areas.map(a => `<option ${a === YO.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>` : ''}
+      <div><div class="paso">Responsable</div>${selPersonas}</div>
+      <div><div class="paso">Depende de (opcional)</div>${selDepende}</div>
+      <p class="alerta oculto" id="err"></p>
+      <button class="boton" id="guardar">Crear tarea</button>
+      <button class="enlace" id="volver">Volver</button>`;
+    $('volver').onclick = () => verTareas();
+    $('guardar').onclick = async function () {
+      this.disabled = true;
+      try {
+        await srv('crearTarea', TOKEN, { tarea: $('tarea').value, zona: $('zona').value, fecha: $('fecha').value,
+          area: esDireccion() ? $('area').value : YO.area, responsable: $('resp').value, depende: $('dep').value });
+        verTareas('Tarea creada.');
+      } catch (e) { $('err').textContent = e.message; $('err').classList.remove('oculto'); this.disabled = false; }
+    };
+    return;
+  }
+
+  const dep = t.depende ? todas.find(x => x.id === t.depende) : null;
+  main.innerHTML = `
+    <div class="tarjeta">
+      <div class="titulo">${esc(t.tarea)}</div>
+      <div class="sub">${esc(t.zona)} · ${esc(t.area)}${t.etapa ? ' · ' + esc(t.etapa) : ''}${t.codigo ? ' · ' + esc(t.codigo) : ''}</div>
+      ${dep ? `<div class="sub">Depende de: ${esc(dep.tarea)} (${esc(dep.estado)})</div>` : ''}
+      ${t.evidencia ? `<a href="${esc(t.evidencia)}" target="_blank" style="font-size:14px">Ver evidencia</a>` : ''}
+    </div>
+    <div><div class="paso">Estado</div><div class="opciones" id="estado">${o.estados.map(e => `<button type="button" data-v="${esc(e)}" class="${e === t.estado ? 'activo' : ''}">${esc(e)}</button>`).join('')}</div></div>
+    <div id="bloqueMotivo" class="${t.estado === 'Bloqueada' ? '' : 'oculto'}"><div class="paso">Por qué está bloqueada</div><textarea id="motivo" style="height:64px">${esc(t.motivo || '')}</textarea></div>
+    <div><div class="paso">Evidencia (foto o archivo, opcional)</div><input id="evid" type="file" accept="image/*,application/pdf"></div>
+    ${organiza ? `
+      <div><div class="paso">Responsable</div>${selPersonas}</div>
+      <div class="dos"><div><div class="paso">Fecha límite</div><input id="fecha" type="date" value="${esc(t.fecha || '')}"></div>
+        <div><div class="paso">Depende de</div>${selDepende}</div></div>` : ''}
+    <p class="alerta oculto" id="err"></p>
+    <button class="boton" id="guardar">Guardar</button>
+    <button class="enlace" id="volver">Volver</button>`;
+  let estado = t.estado;
+  $('estado').querySelectorAll('button').forEach(b => b.onclick = () => {
+    estado = b.dataset.v;
+    $('estado').querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+    $('bloqueMotivo').classList.toggle('oculto', estado !== 'Bloqueada');
+  });
+  $('volver').onclick = () => verTareas();
+  $('guardar').onclick = async function () {
+    this.disabled = true; this.textContent = 'Guardando…';
+    try {
+      const archivo = await leerArchivo($('evid'));
+      const c = { estado: estado, motivo: $('motivo').value };
+      if (organiza) { c.responsable = $('resp').value; c.fecha = $('fecha').value; c.depende = $('dep').value; }
+      await srv('actualizarTarea', TOKEN, t.id, c, archivo);
+      verTareas('Tarea actualizada.');
+    } catch (e) { $('err').textContent = e.message; $('err').classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar'; }
+  };
+}
+
+/* ───────── Perfiles de artista ───────── */
+async function verArtistas() {
+  marcarNav('artistas');
+  app.innerHTML = cabecera('Artistas') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  try {
+    const d = await srv('listarPerfiles', TOKEN);
+    main.innerHTML = `
+      ${d.formulario ? `<button class="boton linea" id="copiarForm" style="height:44px;font-size:14px">Copiar enlace del formulario para artistas</button>` : ''}
+      ${d.perfiles.length ? d.perfiles.map((p, i) => `
+        <button class="tarjeta click" data-i="${i}">
+          <div class="fila"><div><div class="titulo">${esc(p.nombre)}</div><div class="sub">${esc(p.ciudad)}</div></div>
+            <span class="chip ${p.completos === 7 ? 'Lista' : 'Solicitada'}">Kit ${p.completos} de 7</span></div>
+          ${p.faltan.length ? `<div class="sub">Falta: ${esc(p.faltan.join(', '))}</div>` : ''}
+        </button>`).join('') : '<div class="cargando">Todavía no llegan perfiles. Envía el formulario a los artistas.</div>'}`;
+    if (d.formulario) document.getElementById('copiarForm').onclick = async function () {
+      try { await navigator.clipboard.writeText(d.formulario); this.textContent = 'Enlace copiado'; } catch (e) { prompt('Copia el enlace:', d.formulario); }
+    };
+    main.querySelectorAll('[data-i]').forEach(b => b.onclick = () => verPerfil(d.perfiles[b.dataset.i]));
+  } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+
+function verPerfil(p) {
+  const main = app.querySelector('main');
+  const link = (url, txt) => url ? `<a href="${esc(/^https?:/.test(url) ? url : 'https://' + url.replace(/^@/, 'instagram.com/'))}" target="_blank">${esc(txt || url)}</a>` : '—';
+  main.innerHTML = `
+    <div class="oscura"><div class="sub" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">Media kit · Kit ${p.completos} de 7</div>
+      <div class="monto" style="font-size:22px">${esc(p.nombre)}</div><div class="sub">${esc(p.ciudad)}</div></div>
+    ${p.faltan.length ? `<div class="alerta">Falta: ${esc(p.faltan.join(', '))}. Seguimiento: área de Artistas.</div>` : ''}
+    <div class="tarjeta"><div class="paso">Biografía corta</div><div style="font-size:14px;line-height:1.5">${esc(p.bioCorta || '—')}</div></div>
+    ${p.bioLarga ? `<div class="tarjeta"><div class="paso">Biografía larga</div><div style="font-size:14px;line-height:1.5;white-space:pre-line">${esc(p.bioLarga)}</div></div>` : ''}
+    <div class="tarjeta" style="font-size:14px;gap:6px">
+      <div><b>Instagram:</b> ${link(p.instagram)}</div>
+      <div><b>Otra red:</b> ${link(p.otraRed)}</div>
+      <div><b>Web:</b> ${link(p.web)}</div>
+      <div><b>Prensa:</b> ${esc(p.prensa || p.correo || '—')}</div>
+      <div><b>Autorización de uso:</b> ${esc(p.autorizacion || '—')}</div>
+    </div>
+    <div class="tarjeta" style="font-size:14px;gap:6px"><div class="paso">Fotos para prensa</div>
+      ${p.fotos.length ? p.fotos.map((f, i) => `<div>${link(f, 'Foto ' + (i + 1))}</div>`).join('') : '<div class="sub">Todavía no hay fotos.</div>'}
+      ${p.carpeta ? `<div>${link(p.carpeta, 'Abrir carpeta del artista')}</div>` : ''}</div>
+    <button class="enlace" id="volver">Volver</button>`;
+  document.getElementById('volver').onclick = verArtistas;
+}
+
+/* ───────── Acuerdos de pago (Dirección) ───────── */
+async function verAcuerdos(mensaje) {
+  marcarNav('acuerdos');
+  app.innerHTML = cabecera('Acuerdos de pago') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const lista = await srv('listarAcuerdos', TOKEN);
+  const main = app.querySelector('main');
+  main.innerHTML = `
+    ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <button class="boton" id="nuevo">+ Nuevo acuerdo</button>
+    ${lista.length ? lista.map((a, i) => `
+    <div class="tarjeta">
+      <div class="fila"><div><div class="titulo">${esc(a.nombre)}</div><div class="sub">${esc(a.cargo)} · ${esc(a.area)}</div></div>
+        <span class="chip ${esc(a.estado)}">${esc(a.estado)}</span></div>
+      <div class="sub"><b>${usd(a.monto)} USD</b> · ${esc(a.correo)} · ${a.estado === 'Confirmado' ? 'confirmado ' + esc(a.confirmado) : 'enviado ' + esc(a.enviado)}</div>
+      ${a.estado === 'Confirmado' ? `<div class="sub">${esc(a.metodo)}${a.pdf ? ` · <a href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}${a.cotizacion ? ` · <a href="${esc(a.cotizacion)}" target="_blank">Cotización</a>` : ''}</div>` : ''}
+      ${a.estado === 'Enviado' ? `<div class="tres">
+        <button class="boton linea" style="height:44px;font-size:14px" data-acc="copiar" data-i="${i}">Copiar enlace</button>
+        <button class="boton linea" style="height:44px;font-size:14px" data-acc="reenviar" data-i="${i}">Reenviar</button>
+        <button class="boton linea" style="height:44px;font-size:14px" data-acc="anular" data-i="${i}">Anular</button></div>` : ''}
+    </div>`).join('') : '<div class="cargando">Todavía no hay acuerdos.</div>'}`;
+  document.getElementById('nuevo').onclick = nuevoAcuerdo;
+  main.querySelectorAll('[data-acc]').forEach(b => b.onclick = async function () {
+    const a = lista[this.dataset.i];
+    if (this.dataset.acc === 'copiar') {
+      try { await navigator.clipboard.writeText(a.enlace); this.textContent = 'Copiado'; }
+      catch (e) { prompt('Copia el enlace:', a.enlace); }
+      return;
+    }
+    if (this.dataset.acc === 'anular' && !confirm('¿Anular el acuerdo de ' + a.nombre + '? El enlace deja de funcionar.')) return;
+    this.disabled = true;
+    try {
+      await srv(this.dataset.acc === 'reenviar' ? 'reenviarAcuerdo' : 'anularAcuerdo', TOKEN, a.id);
+      verAcuerdos(this.dataset.acc === 'reenviar' ? 'Reenviado a ' + a.correo + '.' : 'Acuerdo anulado.');
+    } catch (e) { alertar(main, e.message); this.disabled = false; }
+  });
+}
+
+async function nuevoAcuerdo() {
+  const main = app.querySelector('main');
+  main.innerHTML = '<div class="cargando">Cargando…</div>';
+  const o = await srv('opcionesAcuerdo', TOKEN);
+  const sel = (id, lista, vacio) => `<select id="${id}"><option value="">${vacio}</option>${lista.map(x => `<option>${esc(x)}</option>`).join('')}</select>`;
+  const primero = o.partidas.filter(p => o.porAcuerdo.indexOf(p.categoria) >= 0);
+  const resto = o.partidas.filter(p => o.porAcuerdo.indexOf(p.categoria) < 0);
+  const grupo = (titulo, l) => l.length ? `<optgroup label="${esc(titulo)}">${l.map(p => `<option value="${esc(p.nombre)}">${esc(p.nombre)}</option>`).join('')}</optgroup>` : '';
+  main.innerHTML = `
+    <div><div class="paso">Persona</div>
+      <input id="nombre" placeholder="Nombre y apellido">
+      <input id="correo" type="email" placeholder="Correo" style="margin-top:10px"></div>
+    <div><div class="paso">Área</div>${sel('area', o.areas, 'Elige')}</div>
+    <div><div class="paso">Nivel de acceso a la app</div>${sel('nivel', o.niveles, 'Elige')}
+      <div class="ayuda">Director de área pide pagos. Equipo solo ve sus cuotas y solicitudes.</div></div>
+    <div><div class="paso">Cargo o servicio</div><input id="cargo" placeholder="Ej.: Asistente de producción, Zona 2"></div>
+    <div><div class="paso">Qué incluye el trabajo (opcional)</div><textarea id="alcance" placeholder="Lo verá la persona en su acuerdo"></textarea></div>
+    <div><div class="paso">Partida del presupuesto</div>
+      <select id="partida"><option value="">Elige</option>${grupo('Honorarios', primero)}${grupo('Otras partidas', resto)}</select></div>
+    <div><div class="paso">Monto total (USD)</div><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
+    <div class="tarjeta" id="cuotas"></div>
+    <p class="alerta oculto" id="err"></p>
+    <button class="boton" id="enviar">Enviar acuerdo</button>
+    <button class="enlace" id="volver">Volver</button>`;
+  const $ = id => document.getElementById(id);
+  const pintarCuotas = () => {
+    const t = Number($('monto').value) || 0;
+    const a = Math.round(t * 50) / 100, b = Math.round(t * 25) / 100, c = Math.round((t - a - b) * 100) / 100;
+    $('cuotas').innerHTML = `<div class="titulo">Cuotas</div>
+      <div class="fila"><span>50% · al confirmar</span><b>${usd(a)} USD</b></div>
+      <div class="fila"><span>25% · a mitad del trabajo · fecha estimada</span><b>${usd(b)} USD</b></div>
+      <input id="fecha2" type="date" value="${esc(window._f2 || '')}">
+      <div class="fila"><span>25% · al terminar · fecha estimada</span><b>${usd(c)} USD</b></div>
+      <input id="fecha3" type="date" value="${esc(window._f3 || '')}">`;
+    $('fecha2').onchange = e => window._f2 = e.target.value;
+    $('fecha3').onchange = e => window._f3 = e.target.value;
+  };
+  window._f2 = ''; window._f3 = '';
+  $('monto').oninput = pintarCuotas; pintarCuotas();
+  $('volver').onclick = () => verAcuerdos();
+  $('enviar').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto');
+    this.disabled = true; this.textContent = 'Enviando…';
+    try {
+      await srv('crearAcuerdo', TOKEN, {
+        nombre: $('nombre').value, correo: $('correo').value, area: $('area').value, zona: '',
+        nivel: $('nivel').value, cargo: $('cargo').value, alcance: $('alcance').value, partida: $('partida').value,
+        monto: $('monto').value, fecha2: $('fecha2').value, fecha3: $('fecha3').value });
+      verAcuerdos('Acuerdo enviado a ' + $('correo').value + '.');
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar acuerdo'; }
+  };
+}
+
+/* ───────── Pedir pago ───────── */
+let PARTIDAS = null;
+let OPC = null;
+async function verSolicitar(mensaje) {
+  marcarNav('solicitar');
+  app.innerHTML = cabecera('Pedir pago', YO.nombre + (YO.area ? ' · ' + YO.area : '')) + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  if (!OPC) OPC = await srv('opcionesSolicitud', TOKEN);
+  PARTIDAS = OPC.partidas;
+  const cats = [...new Set(PARTIDAS.map(p => p.categoria).filter(Boolean))].sort();
+  const ayudaTipo = {
+    'Compra o servicio': 'Se le paga directo a un proveedor.',
+    'Reembolso': 'Alguien del equipo ya pagó con su dinero.',
+    'Adelanto': 'Dinero para gastar y justificar después con facturas.'
+  };
+  const botones = (id, lista) => `<div class="opciones" id="${id}">${lista.map(x => `<button type="button" data-v="${esc(x)}">${esc(x === 'USDT' ? 'Binance (USDT)' : x)}</button>`).join('')}</div>`;
+  app.querySelector('main').innerHTML = `
+    ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <div><div class="paso">1 · Qué estás pagando</div>${botones('tipo', OPC.tipos)}<div class="ayuda" id="ayudaTipo"></div></div>
+    <div><div class="paso">2 · Categoría</div>
+      <select id="cat"><option value="">Elige la categoría</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+    <div id="bloqueZona" class="oculto"><div class="paso">Zona</div><div class="opciones" id="zona"></div></div>
+    <div id="bloqueItem" class="oculto"><div class="paso">3 · Ítem</div><select id="item"></select>
+      <div class="ayuda" id="libre"></div></div>
+    <div><div class="paso">4 · A quién se le paga</div><input id="prov" placeholder="Nombre de la persona o empresa"></div>
+    <div><div class="paso">5 · Método de pago</div>${botones('metodo', OPC.metodos)}
+      <div id="datosMetodo" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div></div>
+    <div class="dos">
+      <div><div class="paso">6 · Monto (USD)</div><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      <div><div class="paso">Pagar antes del</div><input id="nec" type="date"></div>
+    </div>
+    <div><div class="paso">7 · Detalle</div><textarea id="desc" placeholder="Qué se compra y para qué"></textarea></div>
+    <div><div class="paso">8 · Factura o cotización</div><input id="fact" type="file" accept="image/*,application/pdf">
+      <div class="ayuda" id="ayudaFact">Obligatoria en compras y reembolsos.</div></div>
+    <p class="alerta oculto" id="err"></p>
+    <button class="boton" id="enviar">Enviar a Dirección</button>`;
+
+  const estado = { tipo: '', zona: '', metodo: '' };
+  const $ = id => document.getElementById(id);
+  const elegir = (id, clave, alCambiar) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    estado[clave] = b.dataset.v;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+    if (alCambiar) alCambiar();
+  });
+
+  elegir('tipo', 'tipo', () => {
+    $('ayudaTipo').textContent = ayudaTipo[estado.tipo] || '';
+    $('ayudaFact').textContent = estado.tipo === 'Adelanto' ? 'Opcional en adelantos. Las facturas se suben después.' : 'Obligatoria en compras y reembolsos.';
+  });
+
+  const llenarItems = () => {
+    const lista = PARTIDAS.filter(p => p.categoria === $('cat').value && (p.zona || '') === estado.zona);
+    $('item').innerHTML = (lista.length > 1 ? '<option value="">Elige el ítem</option>' : '') +
+      lista.map(p => `<option value="${esc(p.nombre)}">${esc(p.item || p.nombre)}</option>`).join('');
+    $('bloqueItem').classList.toggle('oculto', !lista.length);
+    mostrarLibre();
+  };
+  const mostrarLibre = () => {
+    const c = OPC.libre && OPC.libre[$('cat').value];
+    $('libre').textContent = c ? 'Libre en ' + $('cat').value + ': ' + usd(c.libre) + ' USD de ' + usd(c.presupuesto) : '';
+  };
+  $('cat').onchange = () => {
+    const delaCat = PARTIDAS.filter(p => p.categoria === $('cat').value);
+    const zonas = [...new Set(delaCat.map(p => p.zona || ''))];
+    estado.zona = '';
+    if (zonas.length > 1 || (zonas.length === 1 && zonas[0])) {
+      $('zona').innerHTML = zonas.map(z => `<button type="button" data-v="${esc(z)}">${esc(z || 'General')}</button>`).join('');
+      $('bloqueZona').classList.remove('oculto');
+      $('bloqueItem').classList.add('oculto');
+      elegir('zona', 'zona', llenarItems);
+      if (zonas.length === 1) $('zona').querySelector('button').click();
+    } else {
+      $('bloqueZona').classList.add('oculto');
+      llenarItems();
+    }
+  };
+
+  const camposMetodo = {
+    'Bolívares': [['banco', 'Banco'], ['cedula', 'Cédula'], ['cuenta', 'Teléfono (pago móvil) o número de cuenta']],
+    'USDT': [['binance', 'Binance ID o correo de Binance']]
+  };
+  elegir('metodo', 'metodo', () => {
+    const campos = camposMetodo[estado.metodo] || [];
+    $('datosMetodo').innerHTML = campos.length
+      ? campos.map(c => `<div><label for="dp_${c[0]}">${esc(c[1])}</label><input id="dp_${c[0]}" data-et="${esc(c[1])}"></div>`).join('')
+      : '<div class="ayuda">En efectivo no hacen falta datos.</div>';
+  });
+
+  $('enviar').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto');
+    const vacios = [...$('datosMetodo').querySelectorAll('input')].filter(i => !i.value.trim());
+    if (vacios.length) { err.textContent = 'Completa: ' + vacios.map(i => i.dataset.et).join(', ') + '.'; err.classList.remove('oculto'); return; }
+    const datosPago = [...$('datosMetodo').querySelectorAll('input')].map(i => i.dataset.et + ': ' + i.value.trim()).join(' · ');
+    this.disabled = true; this.textContent = 'Enviando…';
+    try {
+      const archivo = await leerArchivo($('fact'));
+      await srv('crearSolicitud', TOKEN, {
+        tipo: estado.tipo, partida: $('item').value, proveedor: $('prov').value,
+        metodo: estado.metodo, datosPago: datosPago,
+        monto: $('monto').value, necesario: $('nec').value, descripcion: $('desc').value }, archivo);
+      OPC = null;
+      verSolicitar('Solicitud enviada. Te avisamos por correo cuando Dirección la revise.');
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar a Dirección'; }
+  };
+}
+
+/* ───────── Historial ───────── */
+async function verHistorial() {
+  marcarNav('historial');
+  app.innerHTML = cabecera(esDireccion() ? 'Historial' : 'Mis solicitudes') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const lista = await srv('misSolicitudes', TOKEN);
+  app.querySelector('main').innerHTML = lista.length ? lista.map(s => `
+    <div class="tarjeta">
+      <div class="fila"><span class="titulo">${esc(s.item)}</span><span class="chip ${esc(s.estado)}">${esc(s.estado)}</span></div>
+      <div class="sub">${esc(s.fecha)} · <b>${usd(s.monto)} USD</b>${esDireccion() ? ' · ' + esc(s.correo) : ''}</div>
+      <div style="font-size:14px">${esc(s.descripcion)}</div>
+      ${s.nota ? `<div class="sub">Nota de Dirección: ${esc(s.nota)}</div>` : ''}
+    </div>`).join('') : '<div class="cargando">Todavía no hay solicitudes.</div>';
+}
+
+/* ───────── Aprobar (Dirección) ───────── */
+async function verAprobar() {
+  marcarNav('aprobar');
+  app.innerHTML = cabecera('Aprobar') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const lista = await srv('porAprobar', TOKEN);
+  const main = app.querySelector('main');
+  if (!lista.length) { main.innerHTML = '<div class="cargando">No hay solicitudes por aprobar.</div>'; return; }
+  main.innerHTML = lista.map((s, i) => {
+    const c = s.categoriaInfo;
+    return `
+    <div class="tarjeta">
+      <div class="fila"><div><div class="titulo">${esc(s.item)}</div><div class="sub">${esc(s.correo)} · ${esc(s.fecha)}</div></div>
+        <span class="monto" style="font-size:20px">${usd(s.monto)}</span></div>
+      <div style="font-size:14px">${esc(s.descripcion)}</div>
+      ${s.tipo ? `<div class="sub"><b>${esc(s.tipo)}</b> · ${esc(s.metodo)}</div>` : ''}
+      <div class="sub">A quién: ${esc(s.proveedor || '—')} · Pagar antes del: ${esc(s.necesario || '—')}
+        ${s.factura ? ` · <a href="${esc(s.factura)}" target="_blank">Ver factura</a>` : ''}</div>
+      ${c ? `<div class="oscura" style="padding:12px 14px;gap:6px">
+        <div class="sub" style="font-size:12px">${esc(s.categoria)}</div>
+        <div class="tres">
+          <div><div class="sub" style="font-size:11px">Presupuesto</div><b>${usd(c.presupuesto)}</b></div>
+          <div><div class="sub" style="font-size:11px">Libre hoy</div><b>${usd(c.libre)}</b></div>
+          <div><div class="sub" style="font-size:11px">Si apruebas</div><b style="color:${c.libre - s.monto < 0 ? '#F2B8B3' : '#9FE0B4'}">${usd(c.libre - s.monto)}</b></div>
+        </div></div>` : ''}
+      <div><label for="nota${i}">Nota (opcional)</label><textarea id="nota${i}" style="height:56px"></textarea></div>
+      <div class="dos">
+        <button class="boton linea" data-i="${i}" data-a="0">Rechazar</button>
+        <button class="boton verde" data-i="${i}" data-a="1">Aprobar</button>
+      </div>
+    </div>`; }).join('');
+  main.querySelectorAll('button[data-a]').forEach(b => b.onclick = async function () {
+    const s = lista[this.dataset.i];
+    main.querySelectorAll('button').forEach(x => x.disabled = true);
+    try { await srv('decidirSolicitud', TOKEN, s.id, this.dataset.a === '1', document.getElementById('nota' + this.dataset.i).value); arrancarSilencioso('aprobar'); }
+    catch (e) { alertar(main, e.message); main.querySelectorAll('button').forEach(x => x.disabled = false); }
+  });
+}
+
+/* ───────── Pagar (Dirección) ───────── */
+async function verPagar() {
+  marcarNav('pagar');
+  app.innerHTML = cabecera('Pagar') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const [lista, op] = await Promise.all([srv('porPagar', TOKEN), srv('opcionesPago', TOKEN)]);
+  const main = app.querySelector('main');
+  if (!lista.length) { main.innerHTML = '<div class="cargando">No hay pagos pendientes.</div>'; return; }
+  main.innerHTML = lista.map((s, i) => `
+    <button class="tarjeta click" data-i="${i}">
+      <div class="fila"><span class="titulo">${esc(s.item)}</span><span class="monto" style="font-size:18px">${usd(s.monto)}</span></div>
+      <div class="sub">${esc(s.proveedor || '')}${s.metodo ? ' · ' + esc(s.metodo) : ''} · aprobada ${esc(s.fechaAprob)}</div>
+    </button>`).join('');
+  main.querySelectorAll('[data-i]').forEach(b => b.onclick = () => formularioPago(lista[b.dataset.i], op.formas));
+}
+
+function formularioPago(s, formas) {
+  const main = app.querySelector('main');
+  main.innerHTML = `
+    <div class="tarjeta"><div class="titulo">${esc(s.item)}</div><div class="sub">${usd(s.monto)} USD · ${esc(s.descripcion)}</div>
+      <div style="font-size:14px"><b>Pagar a:</b> ${esc(s.proveedor || '—')}${s.metodo ? ' · ' + esc(s.metodo) : ''}</div>
+      ${s.datosPago ? `<div style="font-size:14px">${esc(s.datosPago)}</div>` : ''}
+      ${s.factura ? `<a href="${esc(s.factura)}" target="_blank" style="font-size:14px">Ver factura</a>` : ''}</div>
+    <div><label for="forma">Forma de pago</label><select id="forma">${formas.map(f => `<option>${esc(f)}</option>`).join('')}</select></div>
+    <div class="dos" id="bloqueTasa">
+      <div><label for="tasa">Tasa del día (Bs)</label><input id="tasa" type="number" inputmode="decimal" step="0.01"></div>
+      <div><label>Bs a transferir</label><div id="bs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#EFEAE3;border:0">—</div></div>
+    </div>
+    <div><label for="com">Comisión de la plataforma (USD)</label><input id="com" type="number" inputmode="decimal" step="0.01" value="0"></div>
+    <div><label for="comp">Comprobante o recibo</label><input id="comp" type="file" accept="image/*,application/pdf"></div>
+    <p class="alerta oculto" id="err"></p>
+    <button class="boton" id="guardar">Guardar pago</button>
+    <button class="enlace" id="volver">Volver</button>`;
+  const forma = document.getElementById('forma'), tasa = document.getElementById('tasa');
+  const sugerida = formas.find(f => s.metodo && f.indexOf(s.metodo) === 0);
+  if (sugerida) forma.value = sugerida;
+  const actualizar = () => {
+    const usa = forma.value.indexOf('Bolívares') === 0 || forma.value === 'USDT (Binance)';
+    document.getElementById('bloqueTasa').classList.toggle('oculto', !usa);
+    document.getElementById('bs').textContent = usa && tasa.value ? usd(s.monto * Number(tasa.value)) + ' Bs' : '—';
+  };
+  forma.onchange = actualizar; tasa.oninput = actualizar; actualizar();
+  document.getElementById('volver').onclick = verPagar;
+  document.getElementById('guardar').onclick = async function () {
+    const err = document.getElementById('err'); err.classList.add('oculto');
+    this.disabled = true; this.textContent = 'Guardando…';
+    try {
+      const archivo = await leerArchivo(document.getElementById('comp'));
+      await srv('registrarPago', TOKEN, s.id, { forma: forma.value, tasa: tasa.value, comision: document.getElementById('com').value }, archivo);
+      arrancarSilencioso('pagar');
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar pago'; }
+  };
+}
+
+/* ───────── Utilidades ───────── */
+function leerArchivo(input) {
+  const f = input.files && input.files[0];
+  if (!f) return Promise.resolve(null);
+  if (f.size > 15 * 1024 * 1024) return Promise.reject(new Error('El archivo pesa más de 15 MB.'));
+  return new Promise((ok, mal) => {
+    const r = new FileReader();
+    r.onload = () => ok({ name: f.name, mime: f.type, base64: String(r.result).split(',')[1] });
+    r.onerror = () => mal(new Error('No se pudo leer el archivo.'));
+    r.readAsDataURL(f);
+  });
+}
+
+function alertar(contenedor, texto) {
+  const p = document.createElement('p'); p.className = 'alerta'; p.textContent = texto; contenedor.prepend(p);
+}
+
+/** Recarga los contadores del menú y vuelve a la vista indicada. */
+async function arrancarSilencioso(vista) {
+  try { const d = await srv('iniciar', TOKEN); armarNav(d.resumen); } catch (e) {}
+  ir(vista);
+}
+
+arrancar();
+</script>
+</body>
+</html>

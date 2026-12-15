@@ -43,3 +43,10 @@ La credencial de clasp da acceso a los scripts de la cuenta del proyecto. Nunca 
 2. Crea los archivos `App` (script) e `Index` (HTML) y pega su contenido.
 3. Implementar → Nueva implementación → Aplicación web. Ejecutar como: **Yo**. Acceso: **Cualquier persona**.
 4. En la pestaña Personas, carga a cada persona con su correo y nivel: Dirección, Director de área, Equipo o Sin acceso.
+
+
+## Cómo está publicada
+
+- **Pantallas** (`docs/`): GitHub Pages, en https://glifosproduccion.github.io/glifos.app/ . Cada cambio en `main` se publica solo.
+- **Servidor** (`src/`): Apps Script. Las pantallas lo llaman por `doPost` (lista `API_PUBLICA` en `App.gs`).
+  Un cambio en `src/` necesita una nueva versión de la implementación (o el flujo `publicar.yml` con sus secretos).

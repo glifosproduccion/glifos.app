@@ -70,9 +70,8 @@ function opcionesAcuerdo(token) {
 
 function listarAcuerdos(token) {
   soloDireccion_(sesion_(token));
-  const url = ScriptApp.getService().getUrl();
   return leerAcuerdos_().reverse().map(function (a) {
-    a.enlace = a.estado === 'Enviado' ? url + '?acuerdo=' + a.clave : '';
+    a.enlace = a.estado === 'Enviado' ? enlaceAcuerdo_(a.clave) : '';
     delete a.clave;
     return a;
   });
@@ -117,7 +116,7 @@ function crearAcuerdo(token, d) {
   PropertiesService.getScriptProperties().setProperty('fechas_' + id, JSON.stringify([d.fecha2, d.fecha3]));
 
   enviarAcuerdo_(id);
-  return { ok: true, id: id, enlace: ScriptApp.getService().getUrl() + '?acuerdo=' + clave, creadoPor: yo.correo };
+  return { ok: true, id: id, enlace: enlaceAcuerdo_(clave), creadoPor: yo.correo };
 }
 
 function reenviarAcuerdo(token, id) {
@@ -141,7 +140,7 @@ function anularAcuerdo(token, id) {
 
 function enviarAcuerdo_(id) {
   const a = leerAcuerdos_(true).filter(function (x) { return x.id === id; })[0];
-  const enlace = ScriptApp.getService().getUrl() + '?acuerdo=' + a.clave;
+  const enlace = enlaceAcuerdo_(a.clave);
   MailApp.sendEmail({
     to: a.correo,
     subject: 'Glifos · Tu acuerdo de pago',
@@ -239,7 +238,7 @@ function confirmarAcuerdo(clave, d, archivo) {
   });
   PropertiesService.getScriptProperties().deleteProperty('fechas_' + a.id);
 
-  const app = ScriptApp.getService().getUrl();
+  const app = APP_URL;
   MailApp.sendEmail({
     to: a.correo, name: 'Glifos · Producción',
     subject: 'Glifos · Acuerdo confirmado',
@@ -281,6 +280,8 @@ function activarCuotasDelDia_() {
 }
 
 /* ───────────── Datos ───────────── */
+
+function enlaceAcuerdo_(clave) { return APP_URL + 'acuerdo.html?c=' + clave; }
 
 function leerAcuerdos_(conClave) {
   const h = hoja_('Acuerdos');

@@ -8,6 +8,13 @@
  */
 
 const NIVEL_DIRECCION = 'Dirección';
+// Dirección pública de la app (GitHub Pages). Los correos llevan a esta dirección.
+const APP_URL = 'https://glifosproduccion.github.io/glifos.app/';
+// Funciones que las pantallas pueden llamar desde la web.
+const API_PUBLICA = ['pedirCodigo', 'verificarCodigo', 'cerrarSesion', 'iniciar',
+  'opcionesSolicitud', 'crearSolicitud', 'misSolicitudes', 'porAprobar', 'decidirSolicitud', 'porPagar', 'opcionesPago', 'registrarPago',
+  'opcionesAcuerdo', 'listarAcuerdos', 'crearAcuerdo', 'reenviarAcuerdo', 'anularAcuerdo', 'verAcuerdo', 'confirmarAcuerdo',
+  'opcionesTareas', 'listarTareas', 'agregarSugeridas', 'crearTarea', 'actualizarTarea', 'listarPerfiles'];
 const DIAS_SESION = 30;
 const FORMAS_DE_PAGO = ['Bolívares (tasa Binance)', 'USDT (Binance)'];
 const TIPOS_DE_GASTO = ['Compra o servicio', 'Reembolso', 'Adelanto'];
@@ -27,7 +34,7 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.acuerdo) {
     const pa = HtmlService.createTemplateFromFile('Acuerdo');
     pa.clave = String(e.parameter.acuerdo).replace(/[^a-f0-9]/gi, '');
-    pa.appUrl = ScriptApp.getService().getUrl();
+    pa.appUrl = APP_URL;
     pa.datosJson = JSON.stringify(datosAcuerdoPublico_(pa.clave)).replace(/</g, '\\x3c');
     return pa.evaluate().setTitle('Glifos · Acuerdo de pago')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -40,6 +47,22 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
+
+/** Entrada para las pantallas publicadas en GitHub Pages: { fn, args } → { ok, data } o { ok: false, error }. */
+function doPost(e) {
+  let salida;
+  try {
+    const pedido = JSON.parse(e.postData.contents);
+    if (API_PUBLICA.indexOf(pedido.fn) < 0) throw new Error('Función no disponible.');
+    salida = { ok: true, data: globalThis[pedido.fn].apply(null, pedido.args || []) };
+  } catch (err) {
+    salida = { ok: false, error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(salida)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Lo que ve la persona al abrir su acuerdo desde la página pública. */
+function verAcuerdo(clave) { return datosAcuerdoPublico_(clave); }
 
 /* ───────────── Entrada con código ───────────── */
 
