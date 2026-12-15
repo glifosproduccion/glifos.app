@@ -18,7 +18,7 @@ const SUBCARPETAS = [
 ];
 
 const PESTANAS = {
-  'Personas': ['ID', 'Nombre', 'Correo', 'Teléfono', 'Área', 'Zona', 'Nivel de acceso', 'Estado', 'Carpeta'],
+  'Personas': ['ID', 'Nombre', 'Correo', 'Teléfono', 'Área', 'Nivel de acceso', 'Estado', 'Carpeta'],
   'Acuerdos': ['ID', 'Nombre', 'Correo', 'Área', 'Zona', 'Nivel de acceso', 'Cargo o servicio', 'Partida',
                'Monto total USD', 'Qué incluye el trabajo', 'Método de pago', 'Datos de pago', 'Cotización (enlace)',
                'Estado', 'Enviado el', 'Confirmado el', 'PDF (enlace)', 'Clave'],
@@ -156,7 +156,7 @@ function correosDeArea_(area) {
   if (!hoja || hoja.getLastRow() < 2) return [];
   const datos = hoja.getRange(2, 1, hoja.getLastRow() - 1, 7).getValues();
   return datos
-    .filter(function (f) { return f[4] === area && f[6] === 'Director de área' && f[2]; })
+    .filter(function (f) { return f[4] === area && f[5] === 'Director de área' && f[2]; })
     .map(function (f) { return f[2]; });
 }
 

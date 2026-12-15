@@ -347,19 +347,20 @@ function categoriaDePartida_(nombre) {
 function darAcceso_(a, carpeta) {
   const h = hoja_('Personas');
   const n = Math.max(h.getLastRow() - 1, 0);
-  const filas = n ? h.getRange(2, 1, n, 9).getValues() : [];
+  // Personas: A ID · B Nombre · C Correo · D Teléfono · E Área · F Nivel de acceso · G Estado · H Carpeta
+  const filas = n ? h.getRange(2, 1, n, 8).getValues() : [];
   for (let i = 0; i < filas.length; i++) {
     if (normalizar_(filas[i][2]) === a.correo) {
       const f = filas[i];
-      h.getRange(i + 2, 1, 1, 9).setValues([[f[0] || siguienteIdPersona_(filas), f[1] || a.nombre, f[2], f[3],
-        f[4] || a.area, f[5] || a.zona, f[6] && f[6] !== 'Sin acceso' ? f[6] : a.nivel, 'Activo', f[8] || carpeta]]);
+      h.getRange(i + 2, 1, 1, 8).setValues([[f[0] || siguienteIdPersona_(filas), f[1] || a.nombre, f[2], f[3],
+        f[4] || a.area, f[5] && f[5] !== 'Sin acceso' ? f[5] : a.nivel, 'Activo', f[7] || carpeta]]);
       return;
     }
   }
   // Primera fila sin correo (la pestaña tiene listas desplegables ya puestas)
   let libre = filas.findIndex(function (f) { return !f[2]; });
   const fila = libre >= 0 ? libre + 2 : n + 2;
-  h.getRange(fila, 1, 1, 9).setValues([[siguienteIdPersona_(filas), a.nombre, a.correo, '', a.area, a.zona, a.nivel, 'Activo', carpeta]]);
+  h.getRange(fila, 1, 1, 8).setValues([[siguienteIdPersona_(filas), a.nombre, a.correo, '', a.area, a.nivel, 'Activo', carpeta]]);
 }
 
 function siguienteIdPersona_(filas) {

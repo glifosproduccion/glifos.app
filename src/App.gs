@@ -343,11 +343,12 @@ function buscarPersona_(correo) {
   const hoja = hoja_('Personas');
   const n = hoja.getLastRow() - 1;
   if (n < 1) return null;
-  const filas = hoja.getRange(2, 1, n, 9).getValues();
+  // Personas: A ID · B Nombre · C Correo · D Teléfono · E Área · F Nivel de acceso · G Estado · H Carpeta
+  const filas = hoja.getRange(2, 1, n, 8).getValues();
   for (let i = 0; i < filas.length; i++) {
     const f = filas[i];
-    if (normalizar_(f[2]) === correo && f[6] && f[6] !== 'Sin acceso' && f[7] !== 'Inactivo') {
-      return { id: f[0], nombre: f[1] || correo, correo: correo, area: f[4], zona: f[5], nivel: f[6] };
+    if (normalizar_(f[2]) === correo && f[5] && f[5] !== 'Sin acceso' && f[6] !== 'Inactivo') {
+      return { id: f[0], nombre: f[1] || correo, correo: correo, area: f[4], zona: '', nivel: f[5] };
     }
   }
   return null;
@@ -357,8 +358,8 @@ function correosDireccion_() {
   const hoja = hoja_('Personas');
   const n = hoja.getLastRow() - 1;
   if (n < 1) return [];
-  return hoja.getRange(2, 1, n, 8).getValues()
-    .filter(function (f) { return f[6] === NIVEL_DIRECCION && f[2] && f[7] !== 'Inactivo'; })
+  return hoja.getRange(2, 1, n, 7).getValues()
+    .filter(function (f) { return f[5] === NIVEL_DIRECCION && f[2] && f[6] !== 'Inactivo'; })
     .map(function (f) { return normalizar_(f[2]); });
 }
 

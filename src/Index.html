@@ -287,8 +287,7 @@ async function nuevoAcuerdo() {
     <div><div class="paso">Persona</div>
       <input id="nombre" placeholder="Nombre y apellido">
       <input id="correo" type="email" placeholder="Correo" style="margin-top:10px"></div>
-    <div class="dos"><div><div class="paso">Área</div>${sel('area', o.areas, 'Elige')}</div>
-      <div><div class="paso">Zona</div>${sel('zona', o.zonas, 'Sin zona')}</div></div>
+    <div><div class="paso">Área</div>${sel('area', o.areas, 'Elige')}</div>
     <div><div class="paso">Nivel de acceso a la app</div>${sel('nivel', o.niveles, 'Elige')}
       <div class="ayuda">Director de área pide pagos. Equipo solo ve sus cuotas y solicitudes.</div></div>
     <div><div class="paso">Cargo o servicio</div><input id="cargo" placeholder="Ej.: Asistente de producción, Zona 2"></div>
@@ -321,7 +320,7 @@ async function nuevoAcuerdo() {
     this.disabled = true; this.textContent = 'Enviando…';
     try {
       await srv('crearAcuerdo', TOKEN, {
-        nombre: $('nombre').value, correo: $('correo').value, area: $('area').value, zona: $('zona').value,
+        nombre: $('nombre').value, correo: $('correo').value, area: $('area').value, zona: '',
         nivel: $('nivel').value, cargo: $('cargo').value, alcance: $('alcance').value, partida: $('partida').value,
         monto: $('monto').value, fecha2: $('fecha2').value, fecha3: $('fecha3').value });
       verAcuerdos('Acuerdo enviado a ' + $('correo').value + '.');
