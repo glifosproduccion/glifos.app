@@ -23,6 +23,10 @@
   .chip.Aprobada { background:var(--suave); color:var(--acento2); }
   .chip.Pagada { background:var(--verdeSuave); color:var(--verde); }
   .chip.Rechazada { background:var(--rojoSuave); color:var(--rojo); }
+  .chip.Programada { background:#ECE8E2; color:#5C554D; }
+  .chip.Enviado { background:var(--ambarSuave); color:var(--ambar); }
+  .chip.Confirmado { background:var(--verdeSuave); color:var(--verde); }
+  .chip.Anulado { background:var(--rojoSuave); color:var(--rojo); }
   .tarjeta { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px; }
   .tarjeta.click { cursor:pointer; text-align:left; font:inherit; color:inherit; width:100%; }
   .fila { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
@@ -180,7 +184,7 @@ async function arrancar() {
 
 function armarNav(resumen) {
   const items = esDireccion()
-    ? [['inicio','Inicio'], ['aprobar','Aprobar', resumen && resumen.porAprobar], ['pagar','Pagar', resumen && resumen.porPagar], ['solicitar','Pedir pago'], ['historial','Historial']]
+    ? [['inicio','Inicio'], ['aprobar','Aprobar', resumen && resumen.porAprobar], ['pagar','Pagar', resumen && resumen.porPagar], ['acuerdos','Acuerdos'], ['solicitar','Pedir pago'], ['historial','Historial']]
     : YO.nivel === 'Director de área' ? [['solicitar','Pedir pago'], ['historial','Mis solicitudes']]
     : [['historial','Mis solicitudes']];
   document.getElementById('navDentro').innerHTML = items.map(i =>
@@ -196,7 +200,7 @@ function marcarNav(v) {
 }
 
 function ir(v) {
-  ({ inicio: () => arrancar(), aprobar: verAprobar, pagar: verPagar, solicitar: verSolicitar, historial: verHistorial }[v])();
+  ({ inicio: () => arrancar(), aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar, historial: verHistorial }[v])();
 }
 
 function cabecera(titulo, sub) {
@@ -227,9 +231,102 @@ function verInicio(r) {
       <h2 style="margin-top:4px">Requiere tu acción</h2>
       <button class="tarjeta click" data-v="aprobar"><div class="fila"><span class="titulo">Solicitudes por aprobar</span><span class="chip Solicitada">${r.porAprobar}</span></div></button>
       <button class="tarjeta click" data-v="pagar"><div class="fila"><span class="titulo">Aprobadas por pagar</span><span class="chip Aprobada">${r.porPagar}</span></div></button>
+      <button class="tarjeta click" data-v="acuerdos"><div class="fila"><span class="titulo">Acuerdos sin confirmar</span><span class="chip Enviado">${r.acuerdosSinConfirmar || 0}</span></div></button>
     </main>`;
   conectarSalir();
   app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => ir(b.dataset.v));
+}
+
+/* ───────── Acuerdos de pago (Dirección) ───────── */
+async function verAcuerdos(mensaje) {
+  marcarNav('acuerdos');
+  app.innerHTML = cabecera('Acuerdos de pago') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const lista = await srv('listarAcuerdos', TOKEN);
+  const main = app.querySelector('main');
+  main.innerHTML = `
+    ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <button class="boton" id="nuevo">+ Nuevo acuerdo</button>
+    ${lista.length ? lista.map((a, i) => `
+    <div class="tarjeta">
+      <div class="fila"><div><div class="titulo">${esc(a.nombre)}</div><div class="sub">${esc(a.cargo)} · ${esc(a.area)}</div></div>
+        <span class="chip ${esc(a.estado)}">${esc(a.estado)}</span></div>
+      <div class="sub"><b>${usd(a.monto)} USD</b> · ${esc(a.correo)} · ${a.estado === 'Confirmado' ? 'confirmado ' + esc(a.confirmado) : 'enviado ' + esc(a.enviado)}</div>
+      ${a.estado === 'Confirmado' ? `<div class="sub">${esc(a.metodo)}${a.pdf ? ` · <a href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}${a.cotizacion ? ` · <a href="${esc(a.cotizacion)}" target="_blank">Cotización</a>` : ''}</div>` : ''}
+      ${a.estado === 'Enviado' ? `<div class="tres">
+        <button class="boton linea" style="height:44px;font-size:14px" data-acc="copiar" data-i="${i}">Copiar enlace</button>
+        <button class="boton linea" style="height:44px;font-size:14px" data-acc="reenviar" data-i="${i}">Reenviar</button>
+        <button class="boton linea" style="height:44px;font-size:14px" data-acc="anular" data-i="${i}">Anular</button></div>` : ''}
+    </div>`).join('') : '<div class="cargando">Todavía no hay acuerdos.</div>'}`;
+  document.getElementById('nuevo').onclick = nuevoAcuerdo;
+  main.querySelectorAll('[data-acc]').forEach(b => b.onclick = async function () {
+    const a = lista[this.dataset.i];
+    if (this.dataset.acc === 'copiar') {
+      try { await navigator.clipboard.writeText(a.enlace); this.textContent = 'Copiado'; }
+      catch (e) { prompt('Copia el enlace:', a.enlace); }
+      return;
+    }
+    if (this.dataset.acc === 'anular' && !confirm('¿Anular el acuerdo de ' + a.nombre + '? El enlace deja de funcionar.')) return;
+    this.disabled = true;
+    try {
+      await srv(this.dataset.acc === 'reenviar' ? 'reenviarAcuerdo' : 'anularAcuerdo', TOKEN, a.id);
+      verAcuerdos(this.dataset.acc === 'reenviar' ? 'Reenviado a ' + a.correo + '.' : 'Acuerdo anulado.');
+    } catch (e) { alertar(main, e.message); this.disabled = false; }
+  });
+}
+
+async function nuevoAcuerdo() {
+  const main = app.querySelector('main');
+  main.innerHTML = '<div class="cargando">Cargando…</div>';
+  const o = await srv('opcionesAcuerdo', TOKEN);
+  const sel = (id, lista, vacio) => `<select id="${id}"><option value="">${vacio}</option>${lista.map(x => `<option>${esc(x)}</option>`).join('')}</select>`;
+  const primero = o.partidas.filter(p => o.porAcuerdo.indexOf(p.categoria) >= 0);
+  const resto = o.partidas.filter(p => o.porAcuerdo.indexOf(p.categoria) < 0);
+  const grupo = (titulo, l) => l.length ? `<optgroup label="${esc(titulo)}">${l.map(p => `<option value="${esc(p.nombre)}">${esc(p.nombre)}</option>`).join('')}</optgroup>` : '';
+  main.innerHTML = `
+    <div><div class="paso">Persona</div>
+      <input id="nombre" placeholder="Nombre y apellido">
+      <input id="correo" type="email" placeholder="Correo" style="margin-top:10px"></div>
+    <div class="dos"><div><div class="paso">Área</div>${sel('area', o.areas, 'Elige')}</div>
+      <div><div class="paso">Zona</div>${sel('zona', o.zonas, 'Sin zona')}</div></div>
+    <div><div class="paso">Nivel de acceso a la app</div>${sel('nivel', o.niveles, 'Elige')}
+      <div class="ayuda">Director de área pide pagos. Equipo solo ve sus cuotas y solicitudes.</div></div>
+    <div><div class="paso">Cargo o servicio</div><input id="cargo" placeholder="Ej.: Asistente de producción, Zona 2"></div>
+    <div><div class="paso">Qué incluye el trabajo (opcional)</div><textarea id="alcance" placeholder="Lo verá la persona en su acuerdo"></textarea></div>
+    <div><div class="paso">Partida del presupuesto</div>
+      <select id="partida"><option value="">Elige</option>${grupo('Honorarios', primero)}${grupo('Otras partidas', resto)}</select></div>
+    <div><div class="paso">Monto total (USD)</div><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
+    <div class="tarjeta" id="cuotas"></div>
+    <p class="alerta oculto" id="err"></p>
+    <button class="boton" id="enviar">Enviar acuerdo</button>
+    <button class="enlace" id="volver">Volver</button>`;
+  const $ = id => document.getElementById(id);
+  const pintarCuotas = () => {
+    const t = Number($('monto').value) || 0;
+    const a = Math.round(t * 50) / 100, b = Math.round(t * 25) / 100, c = Math.round((t - a - b) * 100) / 100;
+    $('cuotas').innerHTML = `<div class="titulo">Cuotas</div>
+      <div class="fila"><span>50% · al confirmar</span><b>${usd(a)} USD</b></div>
+      <div class="fila"><span>25% · a mitad del trabajo</span><b>${usd(b)} USD</b></div>
+      <input id="fecha2" type="date" value="${esc(window._f2 || '')}">
+      <div class="fila"><span>25% · al terminar</span><b>${usd(c)} USD</b></div>
+      <input id="fecha3" type="date" value="${esc(window._f3 || '')}">`;
+    $('fecha2').onchange = e => window._f2 = e.target.value;
+    $('fecha3').onchange = e => window._f3 = e.target.value;
+  };
+  window._f2 = ''; window._f3 = '';
+  $('monto').oninput = pintarCuotas; pintarCuotas();
+  $('volver').onclick = () => verAcuerdos();
+  $('enviar').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto');
+    this.disabled = true; this.textContent = 'Enviando…';
+    try {
+      await srv('crearAcuerdo', TOKEN, {
+        nombre: $('nombre').value, correo: $('correo').value, area: $('area').value, zona: $('zona').value,
+        nivel: $('nivel').value, cargo: $('cargo').value, alcance: $('alcance').value, partida: $('partida').value,
+        monto: $('monto').value, fecha2: $('fecha2').value, fecha3: $('fecha3').value });
+      verAcuerdos('Acuerdo enviado a ' + $('correo').value + '.');
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar acuerdo'; }
+  };
 }
 
 /* ───────── Pedir pago ───────── */

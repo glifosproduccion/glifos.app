@@ -24,6 +24,15 @@ const S = { ID: 1, FECHA: 2, CORREO: 3, AREA: 4, CATEGORIA: 5, ZONA: 6, ITEM: 7,
 /* ───────────── Página ───────────── */
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.acuerdo) {
+    const pa = HtmlService.createTemplateFromFile('Acuerdo');
+    pa.clave = String(e.parameter.acuerdo).replace(/[^a-f0-9]/gi, '');
+    pa.appUrl = ScriptApp.getService().getUrl();
+    pa.datosJson = JSON.stringify(datosAcuerdoPublico_(pa.clave)).replace(/</g, '\\x3c');
+    return pa.evaluate().setTitle('Glifos · Acuerdo de pago')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   const t = HtmlService.createTemplateFromFile('Index');
   t.tokenUrl = (e && e.parameter && e.parameter.s) ? String(e.parameter.s).replace(/[^a-f0-9-]/gi, '') : '';
   return t.evaluate()
@@ -187,6 +196,7 @@ function decidirSolicitud(token, id, aprobar, nota) {
 /** Dirección: solicitudes aprobadas que falta pagar. */
 function porPagar(token) {
   soloDireccion_(sesion_(token));
+  activarCuotasDelDia_();
   return leerSolicitudes_().filter(function (s) { return s.estado === 'Aprobada'; });
 }
 
@@ -206,6 +216,7 @@ function registrarPago(token, id, pago, archivo) {
 
   const s = leerFila_(hoja_('Solicitudes'), filaSolicitud_(id));
   if (s.estado !== 'Aprobada') throw new Error('Esta solicitud no está aprobada o ya se pagó.');
+  const esCuota = s.tipo === TIPO_CUOTA;
 
   const enlace = guardarArchivo_(archivo, '04 Pagos y comprobantes', s.categoria || 'Sin categoría',
                                  'Comprobante ' + s.item);
@@ -219,9 +230,20 @@ function registrarPago(token, id, pago, archivo) {
     if (Number(pago.comision) > 0) pagos.getRange(fila, 14).setValue(Number(pago.comision)); // N
     const hs = hoja_('Solicitudes');
     hs.getRange(filaSolicitud_(id), S.ESTADO).setValue('Pagada');
+    if (esCuota) marcarCuotaPagada_(id, enlace);
   });
-  avisar_([s.correo], 'Glifos · Pago registrado: ' + s.item,
-    'Se pagó la solicitud ' + s.id + ' por ' + s.monto + ' USD (' + pago.forma + ').');
+  if (esCuota) {
+    try {
+      MailApp.sendEmail({ to: s.correo, name: 'Glifos · Producción', subject: 'Glifos · Recibiste un pago',
+        body: 'Hola, ' + s.proveedor + '.\n\nSe registró el pago de tu ' + s.descripcion.split(' · ')[0].toLowerCase() +
+          ' por ' + s.monto + ' USD (' + pago.forma + ').\nTe adjuntamos el comprobante.\n\nGlifos · Producción',
+        attachments: [Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream',
+          'Comprobante ' + (archivo.name || 'pago'))] });
+    } catch (e) { console.warn('No se pudo avisar el pago: ' + e.message); }
+  } else {
+    avisar_([s.correo], 'Glifos · Pago registrado: ' + s.item,
+      'Se pagó la solicitud ' + s.id + ' por ' + s.monto + ' USD (' + pago.forma + ').');
+  }
   return { ok: true };
 }
 
@@ -235,6 +257,7 @@ function resumenDireccion_() {
     if (f[0] === 'Total' && total === null) total = { presupuesto: f[3], comprometido: f[4], pagado: f[5] };
     if (f[1] === 'Por repartir') porRepartir = f[3];
   });
+  activarCuotasDelDia_();
   let adelanto = 0;
   const des = hoja_('Desembolsos').getRange(1, 1, 120, 2).getValues();
   des.forEach(function (f) { if (String(f[0]).indexOf('Hay que adelantar') === 0) adelanto = f[1]; });
@@ -246,7 +269,8 @@ function resumenDireccion_() {
     porRepartir: porRepartir,
     adelanto: adelanto,
     porAprobar: sol.filter(function (s) { return s.estado === 'Solicitada'; }).length,
-    porPagar: sol.filter(function (s) { return s.estado === 'Aprobada'; }).length
+    porPagar: sol.filter(function (s) { return s.estado === 'Aprobada'; }).length,
+    acuerdosSinConfirmar: leerAcuerdos_().filter(function (a) { return a.estado === 'Enviado'; }).length
   };
 }
 

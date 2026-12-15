@@ -19,9 +19,10 @@ const SUBCARPETAS = [
 
 const PESTANAS = {
   'Personas': ['ID', 'Nombre', 'Correo', 'Teléfono', 'Área', 'Zona', 'Nivel de acceso', 'Estado', 'Carpeta'],
-  'Acuerdos': ['ID', 'Correo de la persona', 'Cargo', 'Tipo', 'Partida', 'Monto total USD', 'Forma de pago',
-               'Cotización (enlace)', 'Estado', 'Enviado el', 'Confirmado el', 'Observaciones'],
-  'Cuotas': ['ID del acuerdo', 'N.º', 'Fecha', 'Monto USD', 'Recibo (enlace)', 'Estado'],
+  'Acuerdos': ['ID', 'Nombre', 'Correo', 'Área', 'Zona', 'Nivel de acceso', 'Cargo o servicio', 'Partida',
+               'Monto total USD', 'Qué incluye el trabajo', 'Método de pago', 'Datos de pago', 'Cotización (enlace)',
+               'Estado', 'Enviado el', 'Confirmado el', 'PDF (enlace)', 'Clave'],
+  'Cuotas': ['ID del acuerdo', 'N.º', 'Porcentaje', 'Fecha', 'Monto USD', 'Solicitud', 'Estado', 'Comprobante (enlace)'],
   'Documentos': ['Correo de la persona', 'Tipo de documento', 'Número', 'Registrado el'],
   'Solicitudes': ['ID', 'Fecha', 'Correo de quien pide', 'Área', 'Categoría', 'Zona', 'Ítem', 'Descripción',
                   'A quién se le paga', 'Monto USD', 'Pagar antes del', 'Factura (enlace)', 'Estado', 'Aprobó',
