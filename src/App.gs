@@ -17,8 +17,10 @@ const S = { ID: 1, FECHA: 2, CORREO: 3, AREA: 4, CATEGORIA: 5, ZONA: 6, ITEM: 7,
 
 /* ───────────── Página ───────────── */
 
-function doGet() {
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+function doGet(e) {
+  const t = HtmlService.createTemplateFromFile('Index');
+  t.tokenUrl = (e && e.parameter && e.parameter.s) ? String(e.parameter.s).replace(/[^a-f0-9-]/gi, '') : '';
+  return t.evaluate()
     .setTitle('Glifos')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -32,16 +34,17 @@ function pedirCodigo(correo) {
   if (!persona) return { ok: false, msg: 'Este correo no tiene acceso todavía. Escribe a Dirección.' };
 
   const cache = CacheService.getScriptCache();
-  if (cache.get('enviado_' + correo)) return { ok: true, msg: 'Ya te enviamos un código hace menos de un minuto.' };
+  if (cache.get('enviado_' + correo)) return { ok: true, msg: 'Te acabamos de enviar un código. Revisa tu correo (también Spam). Puedes pedir otro en 20 segundos.' };
 
-  const codigo = String(Math.floor(100000 + Math.random() * 900000));
-  cache.put('codigo_' + correo, codigo, 600);
-  cache.put('intentos_' + correo, '0', 600);
-  cache.put('enviado_' + correo, '1', 60);
+  // Si hay un código vigente se reenvía el mismo, así no se invalida el que ya llegó.
+  const codigo = cache.get('codigo_' + correo) || String(Math.floor(100000 + Math.random() * 900000));
+  cache.put('codigo_' + correo, codigo, 900);
+  cache.put('intentos_' + correo, '0', 900);
+  cache.put('enviado_' + correo, '1', 20);
   MailApp.sendEmail({
     to: correo,
-    subject: 'Glifos · Tu código de acceso',
-    body: 'Tu código para entrar a Glifos es ' + codigo + '.\nVence en 10 minutos.',
+    subject: 'Glifos · Código ' + codigo,
+    body: 'Tu código para entrar a Glifos es ' + codigo + '.\nVence en 15 minutos.',
     name: 'Glifos · Producción'
   });
   return { ok: true };

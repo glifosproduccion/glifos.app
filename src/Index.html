@@ -64,13 +64,19 @@
 
 <script>
 /* ───────── Estado ───────── */
+const TOKEN_URL = '<?= tokenUrl ?>';
 let TOKEN = leerToken();
 let YO = null;
 let VISTA = '';
 const app = document.getElementById('app');
 
-function leerToken() { try { return localStorage.getItem('glifos_token') || ''; } catch (e) { return ''; } }
-function guardarToken(t) { TOKEN = t; try { t ? localStorage.setItem('glifos_token', t) : localStorage.removeItem('glifos_token'); } catch (e) {} }
+function leerToken() { let t = ''; try { t = localStorage.getItem('glifos_token') || ''; } catch (e) {} return t || TOKEN_URL; }
+function guardarToken(t) {
+  TOKEN = t;
+  try { t ? localStorage.setItem('glifos_token', t) : localStorage.removeItem('glifos_token'); } catch (e) {}
+  // La sesión también queda en la dirección de la página: al recargar o desde un acceso directo sigue abierta.
+  try { google.script.history.replace(null, t ? { s: t } : {}); } catch (e) {}
+}
 
 /** Llama al servidor y devuelve una promesa. Si la sesión venció, vuelve a la entrada. */
 function srv(fn) {
@@ -102,11 +108,13 @@ function pantallaEntrada(msg) {
           <label for="correo" style="color:#fff">Tu correo</label>
           <input id="correo" type="email" autocomplete="email" placeholder="correo@ejemplo.com">
           <button class="boton" id="pedir">Recibir código</button>
+          <button class="enlace" id="yaTengo" style="color:#fff">Ya tengo un código</button>
         </div>
         <div id="paso2" class="oculto">
           <label for="codigo" style="color:#fff">Código que te llegó al correo</label>
           <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
           <button class="boton" id="entrar">Entrar</button>
+          <button class="enlace" id="reenviar" style="color:#fff">Reenviar código</button>
           <button class="enlace" id="otro" style="color:#fff">Usar otro correo</button>
         </div>
         <p class="msg" id="msg">${esc(msg || '')}</p>
@@ -134,11 +142,26 @@ function pantallaEntrada(msg) {
     } catch (e) { m.textContent = e.message; this.disabled = false; }
   };
   document.getElementById('otro').onclick = () => pantallaEntrada();
+  document.getElementById('yaTengo').onclick = () => {
+    if (!document.getElementById('correo').value) { m.textContent = 'Escribe tu correo primero.'; return; }
+    document.getElementById('paso1').classList.add('oculto');
+    document.getElementById('paso2').classList.remove('oculto');
+    m.textContent = ''; document.getElementById('codigo').focus();
+  };
+  document.getElementById('reenviar').onclick = async function () {
+    this.disabled = true; m.textContent = 'Enviando…';
+    try { const r = await srv('pedirCodigo', document.getElementById('correo').value); m.textContent = r.msg || 'Listo, revisa tu correo (también Spam).'; }
+    catch (e) { m.textContent = e.message; }
+    this.disabled = false;
+  };
+  try { const c = localStorage.getItem('glifos_correo'); if (c) document.getElementById('correo').value = c; } catch (e) {}
+  document.getElementById('correo').addEventListener('change', e => { try { localStorage.setItem('glifos_correo', e.target.value); } catch (x) {} });
 }
 
 /* ───────── Arranque y navegación ───────── */
 async function arrancar() {
   if (!TOKEN) return pantallaEntrada();
+  guardarToken(TOKEN);
   app.innerHTML = '<div class="cargando">Cargando…</div>';
   try {
     const d = await srv('iniciar', TOKEN);
