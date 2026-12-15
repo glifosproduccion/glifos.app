@@ -97,7 +97,8 @@ function cerrarSesion(token) {
 function iniciar(token) {
   const yo = sesion_(token);
   const datos = { usuario: publico_(yo) };
-  if (yo.nivel === NIVEL_DIRECCION) datos.resumen = resumenDireccion_();
+  if (yo.nivel === NIVEL_DIRECCION) { datos.resumen = resumenDireccion_(); datos.resumen.tareas = resumenTareas_(); }
+  datos.verArtistas = yo.nivel === NIVEL_DIRECCION || AREAS_PERFILES.indexOf(yo.area) >= 0;
   return datos;
 }
 

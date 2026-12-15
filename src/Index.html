@@ -27,6 +27,16 @@
   .chip.Enviado { background:var(--ambarSuave); color:var(--ambar); }
   .chip.Confirmado { background:var(--verdeSuave); color:var(--verde); }
   .chip.Anulado { background:var(--rojoSuave); color:var(--rojo); }
+  .chip.Pendiente { background:#ECE8E2; color:#5C554D; }
+  .chip.Encurso { background:var(--suave); color:var(--acento2); }
+  .chip.Bloqueada { background:var(--rojoSuave); color:var(--rojo); }
+  .chip.Lista { background:var(--verdeSuave); color:var(--verde); }
+  .subnav { display:flex; gap:8px; overflow-x:auto; padding:4px 20px 0; }
+  .subnav button { height:34px; padding:0 14px; border:1px solid var(--borde); border-radius:999px; background:#fff; font:inherit; font-size:13px; font-weight:600; color:var(--tinta); white-space:nowrap; cursor:pointer; }
+  .subnav button.activo { background:var(--tinta); border-color:var(--tinta); color:#fff; }
+  .atraso { color:var(--rojo); font-weight:700; }
+  .check2 { display:flex; gap:10px; align-items:flex-start; }
+  .check2 input { width:22px; height:22px; flex:none; margin-top:2px; }
   .tarjeta { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px; }
   .tarjeta.click { cursor:pointer; text-align:left; font:inherit; color:inherit; width:100%; }
   .fila { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
@@ -77,6 +87,8 @@ const TOKEN_URL = '<?= tokenUrl ?>';
 let TOKEN = leerToken();
 let YO = null;
 let VISTA = '';
+let VER_ARTISTAS = false;
+const GRUPO_PAGOS = ['aprobar', 'pagar', 'solicitar', 'historial'];
 const app = document.getElementById('app');
 
 function leerToken() { let t = ''; try { t = localStorage.getItem('glifos_token') || ''; } catch (e) {} return t || TOKEN_URL; }
@@ -175,18 +187,19 @@ async function arrancar() {
   try {
     const d = await srv('iniciar', TOKEN);
     YO = d.usuario;
+    VER_ARTISTAS = !!d.verArtistas;
     armarNav(d.resumen);
     if (esDireccion()) verInicio(d.resumen);
-    else if (YO.nivel === 'Director de área') verSolicitar();
-    else verHistorial();
+    else verTareas();
   } catch (e) { app.innerHTML = `<div class="cargando">${esc(e.message)}</div>`; }
 }
 
 function armarNav(resumen) {
   const items = esDireccion()
-    ? [['inicio','Inicio'], ['aprobar','Aprobar', resumen && resumen.porAprobar], ['pagar','Pagar', resumen && resumen.porPagar], ['acuerdos','Acuerdos'], ['solicitar','Pedir pago'], ['historial','Historial']]
-    : YO.nivel === 'Director de área' ? [['solicitar','Pedir pago'], ['historial','Mis solicitudes']]
-    : [['historial','Mis solicitudes']];
+    ? [['inicio','Inicio'], ['tareas','Tareas'], ['pagos','Pagos', resumen && (resumen.porAprobar + resumen.porPagar)], ['acuerdos','Acuerdos'], ['artistas','Artistas']]
+    : YO.nivel === 'Director de área' ? [['tareas','Tareas'], ['solicitar','Pedir pago'], ['historial','Mis pagos']]
+    : [['tareas','Mis tareas'], ['historial','Mis pagos']];
+  if (!esDireccion() && VER_ARTISTAS) items.push(['artistas','Artistas']);
   document.getElementById('navDentro').innerHTML = items.map(i =>
     `<button data-v="${i[0]}">${i[1]}${i[2] ? `<span class="burbuja">${i[2]}</span>` : ''}</button>`).join('');
   document.querySelectorAll('#navDentro button').forEach(b => b.onclick = () => ir(b.dataset.v));
@@ -195,20 +208,26 @@ function armarNav(resumen) {
 
 function marcarNav(v) {
   VISTA = v;
-  document.querySelectorAll('#navDentro button').forEach(b => b.classList.toggle('activo', b.dataset.v === v));
+  const marca = esDireccion() && GRUPO_PAGOS.indexOf(v) >= 0 ? 'pagos' : v;
+  document.querySelectorAll('#navDentro button').forEach(b => b.classList.toggle('activo', b.dataset.v === marca));
   window.scrollTo(0, 0);
 }
 
 function ir(v) {
-  ({ inicio: () => arrancar(), aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar, historial: verHistorial }[v])();
+  ({ inicio: () => arrancar(), pagos: verAprobar, aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar,
+     historial: verHistorial, tareas: () => verTareas(), artistas: verArtistas }[v])();
 }
 
 function cabecera(titulo, sub) {
+  const sub2 = esDireccion() && GRUPO_PAGOS.indexOf(VISTA) >= 0
+    ? `<div class="subnav">${[['aprobar','Aprobar'], ['pagar','Pagar'], ['solicitar','Pedir pago'], ['historial','Historial']]
+        .map(x => `<button data-sub="${x[0]}" class="${x[0] === VISTA ? 'activo' : ''}">${x[1]}</button>`).join('')}</div>` : '';
   return `<header><div><div class="sub">${esc(sub || YO.nombre)}</div><h1>${esc(titulo)}</h1></div>
-          <button class="enlace" id="salir">Salir</button></header>`;
+          <button class="enlace" id="salir">Salir</button></header>` + sub2;
 }
 function conectarSalir() {
   document.getElementById('salir').onclick = async () => { try { await srv('cerrarSesion', TOKEN); } catch (e) {} guardarToken(''); pantallaEntrada(); };
+  document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => ir(b.dataset.sub));
 }
 
 /* ───────── Inicio (Dirección) ───────── */
@@ -228,6 +247,10 @@ function verInicio(r) {
         </div>
       </div>
       ${r.adelanto > 0 ? `<div class="alerta"><b>Adelanto necesario: ${usd(r.adelanto)} USD.</b> El dinero de los desembolsos llega después de parte del gasto. Revisa Desembolsos en la hoja.</div>` : ''}
+      ${r.tareas ? `<button class="tarjeta click" data-v="tareas">
+        <div class="fila"><span class="titulo">Tareas</span><span class="sub">${r.tareas.listas} de ${r.tareas.total} listas</span></div>
+        <div class="sub">${r.tareas.atrasadas ? `<span class="atraso">${r.tareas.atrasadas} atrasadas</span> · ` : ''}${r.tareas.bloqueadas ? `<span class="atraso">${r.tareas.bloqueadas} bloqueadas</span> · ` : ''}${Object.keys(r.tareas.porZona).sort().map(z => `${esc(z)}: ${r.tareas.porZona[z].listas}/${r.tareas.porZona[z].total}`).join(' · ') || 'Todavía no hay tareas en el plan'}</div>
+      </button>` : ''}
       <h2 style="margin-top:4px">Requiere tu acción</h2>
       <button class="tarjeta click" data-v="aprobar"><div class="fila"><span class="titulo">Solicitudes por aprobar</span><span class="chip Solicitada">${r.porAprobar}</span></div></button>
       <button class="tarjeta click" data-v="pagar"><div class="fila"><span class="titulo">Aprobadas por pagar</span><span class="chip Aprobada">${r.porPagar}</span></div></button>
@@ -235,6 +258,193 @@ function verInicio(r) {
     </main>`;
   conectarSalir();
   app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => ir(b.dataset.v));
+}
+
+/* ───────── Tareas ───────── */
+let OPT = null;
+let TFILTRO = { zona: 'Todas', ver: 'plan' };
+
+async function verTareas(mensaje) {
+  marcarNav('tareas');
+  app.innerHTML = cabecera(YO.nivel === 'Equipo' ? 'Mis tareas' : 'Tareas') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const [datos, o] = await Promise.all([srv('listarTareas', TOKEN), OPT ? Promise.resolve(OPT) : srv('opcionesTareas', TOKEN)]);
+  OPT = o;
+  const main = app.querySelector('main');
+  const nombre = c => { const p = o.personas.find(x => x.correo === c); return p ? p.nombre : (c || 'Sin responsable'); };
+  const zonas = ['Todas'].concat(o.zonas);
+  const enZona = t => TFILTRO.zona === 'Todas' || t.zona === TFILTRO.zona;
+  const orden = { 'Bloqueada': 0, 'En curso': 1, 'Pendiente': 2, 'Lista': 3 };
+  const plan = datos.plan.filter(enZona).sort((a, b) => (orden[a.estado] - orden[b.estado]) || String(a.fecha || '9').localeCompare(String(b.fecha || '9')));
+  const sug = datos.sugeridas.filter(enZona);
+  const fmt = iso => iso ? iso.split('-').reverse().join('/') : 'sin fecha';
+  const chipEstado = e => `<span class="chip ${e.replace(' ', '')}">${esc(e)}</span>`;
+
+  main.innerHTML = `
+    ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <div class="opciones" id="zonas">${zonas.map(z => `<button type="button" data-z="${esc(z)}" class="${z === TFILTRO.zona ? 'activo' : ''}">${esc(z)}</button>`).join('')}</div>
+    ${o.puedeOrganizar ? `<div class="dos">
+      <button class="boton ${TFILTRO.ver === 'plan' ? '' : 'linea'}" id="vPlan" style="height:44px;font-size:14px">En el plan (${plan.length})</button>
+      <button class="boton ${TFILTRO.ver === 'sug' ? '' : 'linea'}" id="vSug" style="height:44px;font-size:14px">Sugeridas (${sug.length})</button></div>` : ''}
+    <div id="lista"></div>`;
+  main.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { TFILTRO.zona = b.dataset.z; verTareas(); });
+  if (o.puedeOrganizar) {
+    document.getElementById('vPlan').onclick = () => { TFILTRO.ver = 'plan'; verTareas(); };
+    document.getElementById('vSug').onclick = () => { TFILTRO.ver = 'sug'; verTareas(); };
+  }
+  const lista = document.getElementById('lista');
+  lista.style.cssText = 'display:flex;flex-direction:column;gap:12px';
+
+  if (TFILTRO.ver === 'sug' && o.puedeOrganizar) {
+    lista.innerHTML = sug.length ? `
+      <div class="sub">Marca las que vas a hacer y agrégalas a tu plan. Después asignas responsable y fecha.</div>
+      <div class="dos"><button class="boton linea" id="todas" style="height:44px;font-size:14px">Marcar todas</button>
+        <button class="boton" id="agregar" style="height:44px;font-size:14px">Agregar marcadas</button></div>
+      ${sug.map((t, i) => `<label class="tarjeta check2"><input type="checkbox" data-i="${i}">
+        <div style="display:flex;flex-direction:column;gap:4px"><div class="titulo">${esc(t.tarea)}</div>
+        <div class="sub">${esc(t.zona)} · ${esc(t.area)} · antes de: ${esc(t.limite || '—')}</div>
+        ${t.hecha ? `<div class="sub">Se da por hecha con: ${esc(t.hecha)}</div>` : ''}
+        ${t.nota ? `<div class="sub"><i>${esc(t.nota)}</i></div>` : ''}</div></label>`).join('')}`
+      : '<div class="cargando">No hay tareas sugeridas pendientes en esta zona.</div>';
+    if (sug.length) {
+      document.getElementById('todas').onclick = () => lista.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = true);
+      document.getElementById('agregar').onclick = async function () {
+        const items = [...lista.querySelectorAll('input[type=checkbox]:checked')].map(c => ({ codigo: sug[c.dataset.i].codigo, zona: sug[c.dataset.i].zona }));
+        if (!items.length) return alertar(lista, 'Marca al menos una tarea.');
+        this.disabled = true; this.textContent = 'Agregando…';
+        try { const r = await srv('agregarSugeridas', TOKEN, items); TFILTRO.ver = 'plan'; verTareas(r.agregadas + ' tareas agregadas al plan.'); }
+        catch (e) { alertar(lista, e.message); this.disabled = false; this.textContent = 'Agregar marcadas'; }
+      };
+    }
+    return;
+  }
+
+  lista.innerHTML = `
+    ${o.puedeOrganizar ? '<button class="boton linea" id="nueva" style="height:44px;font-size:14px">+ Nueva tarea</button>' : ''}
+    ${plan.length ? plan.map((t, i) => `
+      <button class="tarjeta click" data-i="${i}">
+        <div class="fila"><span class="titulo">${esc(t.tarea)}</span>${chipEstado(t.estado)}</div>
+        <div class="sub">${esc(t.zona)} · ${esc(t.area)} · ${esc(nombre(t.responsable))}</div>
+        <div class="sub">${t.atrasada ? '<span class="atraso">Atrasada · </span>' : ''}Fecha: ${fmt(t.fecha)}${t.motivo ? ' · Bloqueo: ' + esc(t.motivo) : ''}</div>
+      </button>`).join('') : `<div class="cargando">${o.puedeOrganizar ? 'Todavía no hay tareas en el plan. Revisa las sugeridas para empezar.' : 'No tienes tareas asignadas.'}</div>`}`;
+  if (o.puedeOrganizar) document.getElementById('nueva').onclick = () => formTarea(null, datos.plan);
+  lista.querySelectorAll('[data-i]').forEach(b => b.onclick = () => formTarea(plan[b.dataset.i], datos.plan));
+}
+
+function formTarea(t, todas) {
+  const o = OPT;
+  const main = app.querySelector('main');
+  const organiza = o.puedeOrganizar && (esDireccion() || !t || t.area === YO.area);
+  const unicas = o.personas;
+  const selPersonas = `<select id="resp"><option value="">Sin responsable</option>${unicas.map(p => `<option value="${esc(p.correo)}" ${t && t.responsable === p.correo ? 'selected' : ''}>${esc(p.nombre)} · ${esc(p.area)}</option>`).join('')}</select>`;
+  const otras = todas.filter(x => !t || x.id !== t.id);
+  const selDepende = `<select id="dep"><option value="">Ninguna</option>${otras.map(x => `<option value="${esc(x.id)}" ${t && t.depende === x.id ? 'selected' : ''}>${esc(x.zona)} · ${esc(x.tarea.slice(0, 60))}</option>`).join('')}</select>`;
+  const $ = id => document.getElementById(id);
+
+  if (!t) {
+    main.innerHTML = `
+      <div><div class="paso">Tarea</div><textarea id="tarea" style="height:64px" placeholder="Qué hay que hacer"></textarea></div>
+      <div class="dos"><div><div class="paso">Zona</div><select id="zona">${o.zonas.map(z => `<option ${z === TFILTRO.zona ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></div>
+        <div><div class="paso">Fecha límite</div><input id="fecha" type="date"></div></div>
+      ${esDireccion() ? `<div><div class="paso">Área</div><select id="area">${o.areas.map(a => `<option ${a === YO.area ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>` : ''}
+      <div><div class="paso">Responsable</div>${selPersonas}</div>
+      <div><div class="paso">Depende de (opcional)</div>${selDepende}</div>
+      <p class="alerta oculto" id="err"></p>
+      <button class="boton" id="guardar">Crear tarea</button>
+      <button class="enlace" id="volver">Volver</button>`;
+    $('volver').onclick = () => verTareas();
+    $('guardar').onclick = async function () {
+      this.disabled = true;
+      try {
+        await srv('crearTarea', TOKEN, { tarea: $('tarea').value, zona: $('zona').value, fecha: $('fecha').value,
+          area: esDireccion() ? $('area').value : YO.area, responsable: $('resp').value, depende: $('dep').value });
+        verTareas('Tarea creada.');
+      } catch (e) { $('err').textContent = e.message; $('err').classList.remove('oculto'); this.disabled = false; }
+    };
+    return;
+  }
+
+  const dep = t.depende ? todas.find(x => x.id === t.depende) : null;
+  main.innerHTML = `
+    <div class="tarjeta">
+      <div class="titulo">${esc(t.tarea)}</div>
+      <div class="sub">${esc(t.zona)} · ${esc(t.area)}${t.etapa ? ' · ' + esc(t.etapa) : ''}${t.codigo ? ' · ' + esc(t.codigo) : ''}</div>
+      ${dep ? `<div class="sub">Depende de: ${esc(dep.tarea)} (${esc(dep.estado)})</div>` : ''}
+      ${t.evidencia ? `<a href="${esc(t.evidencia)}" target="_blank" style="font-size:14px">Ver evidencia</a>` : ''}
+    </div>
+    <div><div class="paso">Estado</div><div class="opciones" id="estado">${o.estados.map(e => `<button type="button" data-v="${esc(e)}" class="${e === t.estado ? 'activo' : ''}">${esc(e)}</button>`).join('')}</div></div>
+    <div id="bloqueMotivo" class="${t.estado === 'Bloqueada' ? '' : 'oculto'}"><div class="paso">Por qué está bloqueada</div><textarea id="motivo" style="height:64px">${esc(t.motivo || '')}</textarea></div>
+    <div><div class="paso">Evidencia (foto o archivo, opcional)</div><input id="evid" type="file" accept="image/*,application/pdf"></div>
+    ${organiza ? `
+      <div><div class="paso">Responsable</div>${selPersonas}</div>
+      <div class="dos"><div><div class="paso">Fecha límite</div><input id="fecha" type="date" value="${esc(t.fecha || '')}"></div>
+        <div><div class="paso">Depende de</div>${selDepende}</div></div>` : ''}
+    <p class="alerta oculto" id="err"></p>
+    <button class="boton" id="guardar">Guardar</button>
+    <button class="enlace" id="volver">Volver</button>`;
+  let estado = t.estado;
+  $('estado').querySelectorAll('button').forEach(b => b.onclick = () => {
+    estado = b.dataset.v;
+    $('estado').querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+    $('bloqueMotivo').classList.toggle('oculto', estado !== 'Bloqueada');
+  });
+  $('volver').onclick = () => verTareas();
+  $('guardar').onclick = async function () {
+    this.disabled = true; this.textContent = 'Guardando…';
+    try {
+      const archivo = await leerArchivo($('evid'));
+      const c = { estado: estado, motivo: $('motivo').value };
+      if (organiza) { c.responsable = $('resp').value; c.fecha = $('fecha').value; c.depende = $('dep').value; }
+      await srv('actualizarTarea', TOKEN, t.id, c, archivo);
+      verTareas('Tarea actualizada.');
+    } catch (e) { $('err').textContent = e.message; $('err').classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar'; }
+  };
+}
+
+/* ───────── Perfiles de artista ───────── */
+async function verArtistas() {
+  marcarNav('artistas');
+  app.innerHTML = cabecera('Artistas') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  try {
+    const d = await srv('listarPerfiles', TOKEN);
+    main.innerHTML = `
+      ${d.formulario ? `<button class="boton linea" id="copiarForm" style="height:44px;font-size:14px">Copiar enlace del formulario para artistas</button>` : ''}
+      ${d.perfiles.length ? d.perfiles.map((p, i) => `
+        <button class="tarjeta click" data-i="${i}">
+          <div class="fila"><div><div class="titulo">${esc(p.nombre)}</div><div class="sub">${esc(p.ciudad)}</div></div>
+            <span class="chip ${p.completos === 7 ? 'Lista' : 'Solicitada'}">Kit ${p.completos} de 7</span></div>
+          ${p.faltan.length ? `<div class="sub">Falta: ${esc(p.faltan.join(', '))}</div>` : ''}
+        </button>`).join('') : '<div class="cargando">Todavía no llegan perfiles. Envía el formulario a los artistas.</div>'}`;
+    if (d.formulario) document.getElementById('copiarForm').onclick = async function () {
+      try { await navigator.clipboard.writeText(d.formulario); this.textContent = 'Enlace copiado'; } catch (e) { prompt('Copia el enlace:', d.formulario); }
+    };
+    main.querySelectorAll('[data-i]').forEach(b => b.onclick = () => verPerfil(d.perfiles[b.dataset.i]));
+  } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+}
+
+function verPerfil(p) {
+  const main = app.querySelector('main');
+  const link = (url, txt) => url ? `<a href="${esc(/^https?:/.test(url) ? url : 'https://' + url.replace(/^@/, 'instagram.com/'))}" target="_blank">${esc(txt || url)}</a>` : '—';
+  main.innerHTML = `
+    <div class="oscura"><div class="sub" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">Media kit · Kit ${p.completos} de 7</div>
+      <div class="monto" style="font-size:22px">${esc(p.nombre)}</div><div class="sub">${esc(p.ciudad)}</div></div>
+    ${p.faltan.length ? `<div class="alerta">Falta: ${esc(p.faltan.join(', '))}. Seguimiento: área de Artistas.</div>` : ''}
+    <div class="tarjeta"><div class="paso">Biografía corta</div><div style="font-size:14px;line-height:1.5">${esc(p.bioCorta || '—')}</div></div>
+    ${p.bioLarga ? `<div class="tarjeta"><div class="paso">Biografía larga</div><div style="font-size:14px;line-height:1.5;white-space:pre-line">${esc(p.bioLarga)}</div></div>` : ''}
+    <div class="tarjeta" style="font-size:14px;gap:6px">
+      <div><b>Instagram:</b> ${link(p.instagram)}</div>
+      <div><b>Otra red:</b> ${link(p.otraRed)}</div>
+      <div><b>Web:</b> ${link(p.web)}</div>
+      <div><b>Prensa:</b> ${esc(p.prensa || p.correo || '—')}</div>
+      <div><b>Autorización de uso:</b> ${esc(p.autorizacion || '—')}</div>
+    </div>
+    <div class="tarjeta" style="font-size:14px;gap:6px"><div class="paso">Fotos para prensa</div>
+      ${p.fotos.length ? p.fotos.map((f, i) => `<div>${link(f, 'Foto ' + (i + 1))}</div>`).join('') : '<div class="sub">Todavía no hay fotos.</div>'}
+      ${p.carpeta ? `<div>${link(p.carpeta, 'Abrir carpeta del artista')}</div>` : ''}</div>
+    <button class="enlace" id="volver">Volver</button>`;
+  document.getElementById('volver').onclick = verArtistas;
 }
 
 /* ───────── Acuerdos de pago (Dirección) ───────── */
