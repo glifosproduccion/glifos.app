@@ -859,99 +859,95 @@ async function arrancarSilencioso(vista) {
 
 arrancar();
 
-/* ───────── El festival: muros (vista de prueba con datos de ejemplo) ───────── */
+/* ───────── El festival: muros (lee la pestaña Muros y la columna Muro de Tareas) ───────── */
 const ETAPAS = ['Sin empezar', 'Boceto', 'Listo para pintar', 'Pintando', 'Pintado'];
-const EJ_LUGAR = [['Autorización del propietario','Lista','Acta firmada · Trámites y comunidades'],['Permiso municipal','Bloqueada','Falta definir el municipio de la zona'],['Boceto y medidas','En curso','Artista envía boceto · vence 31 ene'],['Equipo de altura reservado','Pendiente','Recurso: grúa en alquiler · 22 feb al 1 mar'],['Materiales en sitio','Pendiente','Recurso: pintura · según ficha técnica']];
-const EJ_ART = [['Acuerdo confirmado','Lista','Confirmado · 2 artistas'],['Ficha técnica','Lista','Colores, litros, asistentes y horario'],['Vuelo','En curso','Llegan 18 feb'],['Hospedaje','Pendiente','Recurso: convenio hotel'],['Traslados','Pendiente','Aeropuerto + diario al muro'],['Comidas y viáticos','Pendiente','Por persona y día']];
-const MUROS = [
-  ['M01','Caribe','fachada','Zona 1',4,5,6,''],['M02','Yubia','fachada','Zona 2',2,5,6,''],['M03','Os Gemeos','fachada','Zona 3',1,1,2,'Permiso'],
-  ['M04','Angurria','fachada','Zona 4',1,2,3,''],['M05','Pantone','fachada','Zona 5',0,1,1,'Sin ficha técnica'],
-  ['M06','Uh Caribe','calle','Zona 1',2,5,6,''],['M07','Theo','calle','Zona 2',1,3,4,'Permiso'],['M08','Dania','calle','Zona 3',1,2,4,''],
-  ['M09','Macabro','calle','Zona 4',0,1,2,''],['M10','Soy Melss','calle','Zona 5',0,0,1,'']].map(m => ({ id:m[0], nombre:m[1], tipo:m[2], zona:m[3], etapa:m[4], lugar:m[5], art:m[6], frena:m[7] }));
+let MUROS = [];
 function dibMuro(etapa, tipo) {
-  const h = tipo === 'fachada' ? 96 : 60, w = 176;
+  const h = tipo === 'Fachada' ? 96 : 60, w = 176;
   const fondo = etapa >= 4 ? '<rect x="22" y="12" width="132" height="' + (h - 22) + '" fill="#0F6E74"/><circle cx="88" cy="' + (h / 2) + '" r="14" fill="#F2B33D"/><path d="M22 ' + (h - 24) + ' q33 -20 66 0 t66 0 v14 h-132z" fill="#E86A5C"/>'
     : etapa >= 2 ? '<path d="M30 ' + (h - 20) + ' q29 -40 58 0 t58 0" stroke="#0F6E74" stroke-width="2" fill="none"/>'
     : etapa >= 1 ? '<path d="M40 ' + (h - 20) + ' q24 -40 48 0 t48 0" stroke="#3D3832" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/>' : '';
   return `<svg viewBox="0 0 ${w} ${h}"><rect x="18" y="8" width="140" height="${h - 14}" fill="#ECE8E2" stroke="#C9C1B6"/>${fondo}<line x1="4" y1="${h - 6}" x2="172" y2="${h - 6}" stroke="#C9C1B6" stroke-width="2"/></svg>`;
 }
-function barraM(t, n, tot, c) {
-  return `<div class="barra"><span class="t">${t}</span>${Array.from({ length: tot }, (_, i) => `<i style="${i < n ? 'background:' + c : ''}"></i>`).join('')}</div>`;
+function cuenta(m, camino) {
+  const t = m.tareas.filter(x => x.camino === camino);
+  return { total: t.length, listas: t.filter(x => x.estado === 'Lista').length, bloq: t.filter(x => x.estado === 'Bloqueada').length };
+}
+function barraM(t, c, color) {
+  if (!c.total) return `<div class="barra"><span class="t">${t}</span><span style="font-size:11px">Sin tareas</span></div>`;
+  return `<div class="barra"><span class="t">${t}</span><i><b style="display:block;height:100%;border-radius:3px;width:${Math.round(c.listas / c.total * 100)}%;background:${color}"></b></i><span style="font-size:11px">${c.listas}/${c.total}</span></div>`;
 }
 function chipEtapa(e) {
   const c = ['Pendiente', 'Solicitada', 'Aprobada', 'Aprobada', 'Lista'][e];
   return `<span class="chip ${c}" style="align-self:flex-start;font-size:11px;padding:2px 8px">${ETAPAS[e]}</span>`;
 }
 function tarjetaMuro(m) {
-  return `<button class="muro" data-m="${m.id}">${dibMuro(m.etapa, m.tipo)}<div class="n">${esc(m.nombre)}</div>${chipEtapa(m.etapa)}
-    ${barraM('Lugar', m.lugar, 5, 'var(--acento)')}${barraM('Artista', m.art, 6, '#E86A5C')}
+  return `<button class="muro" data-m="${esc(m.id)}">${dibMuro(m.etapa, m.tipo)}<div class="n">${esc(m.artista || 'Sin artista')}</div>
+    <div class="sub" style="font-size:12px">${esc(m.zona || 'Zona por definir')}${m.lugar ? ' · ' + esc(m.lugar) : ''}</div>${chipEtapa(m.etapa)}
+    ${barraM('Lugar', cuenta(m, 'lugar'), 'var(--acento)')}${barraM('Artista', cuenta(m, 'artistas'), '#E86A5C')}
     ${m.frena ? `<div class="frena">● Frena: ${esc(m.frena)}</div>` : ''}</button>`;
 }
-function verFestival() {
+async function verFestival() {
   marcarNav('festival');
-  const listos = MUROS.filter(m => m.etapa >= 2).length;
-  const L = MUROS.reduce((a, m) => a + m.lugar, 0), A = MUROS.reduce((a, m) => a + m.art, 0);
-  const dias = Math.max(0, Math.ceil((new Date('2027-02-15T00:00:00-04:00') - new Date()) / 864e5));
-  const avance = (t, n, tot, c, d) => `<div class="tarjeta" style="gap:6px"><h2>${t}</h2>
-    <div><span class="monto" style="font-size:22px;color:${c}">${n}</span> <span class="sub">de ${tot} pasos listos</span></div>
-    <div style="height:8px;background:#ECE8E2;border-radius:4px;overflow:hidden"><div style="width:${Math.round(n / tot * 100)}%;height:100%;background:${c}"></div></div>
-    <div class="sub" style="font-size:12px;line-height:1.4">${d}</div></div>`;
-  app.innerHTML = cabecera('El festival', '10 muros · conversatorio · 5 al 7 de marzo de 2027') + `<main>
-    <div class="muestra">Vista de prueba con datos de ejemplo. Todavía no lee la hoja.</div>
-    <div class="tres hito">
-      <div class="oscura" style="padding:16px 18px;gap:8px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Próximo hito · 15 feb · faltan ${dias} días</div>
-        <div class="monto" style="font-size:18px">${listos} de 10 muros listos para pintar</div>
-        <div style="display:flex;gap:4px">${MUROS.map(m => `<i style="flex:1;height:8px;border-radius:4px;background:${m.etapa >= 2 ? '#7FC8C8' : '#3A352F'}"></i>`).join('')}</div>
-        <div class="sub" style="font-size:12px">Listo para pintar = lugar con permiso, equipo y materiales, y artista con boceto aprobado.</div></div>
-      ${avance('Lugar', L, 50, 'var(--acento)', 'Permisos, bocetos, equipos de altura y materiales de los 10 muros.')}
-      ${avance('Artistas', A, 60, '#C24A3C', 'Acuerdos, fichas técnicas, vuelos, hotel, traslados y viáticos.')}
-    </div>
-    <h2>Fachadas</h2><div class="muros">${MUROS.filter(m => m.tipo === 'fachada').map(tarjetaMuro).join('')}</div>
-    <h2>Murales de calle</h2><div class="muros">${MUROS.filter(m => m.tipo === 'calle').map(tarjetaMuro).join('')}</div>
-  </main>`;
+  app.innerHTML = cabecera('El festival', 'Muros · 5 al 7 de marzo de 2027') + '<main><div class="cargando">Cargando…</div></main>';
   conectarSalir();
-  app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => verMuro(b.dataset.m));
+  let d;
+  try { d = await srv('listarMuros', TOKEN); }
+  catch (e) { app.querySelector('main').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  MUROS = d.muros;
+  const main = app.querySelector('main');
+  if (!MUROS.length) { main.innerHTML = '<div class="tarjeta"><b>Todavía no hay muros.</b><div class="sub">Agrégalos en la pestaña Muros de la hoja.</div></div>'; return; }
+  const listos = MUROS.filter(m => m.etapa >= 2).length;
+  const sum = c => MUROS.reduce((a, m) => { const x = cuenta(m, c); a.l += x.listas; a.t += x.total; return a; }, { l: 0, t: 0 });
+  const L = sum('lugar'), A = sum('artistas');
+  const dias = Math.max(0, Math.ceil((new Date('2027-02-22T00:00:00-04:00') - new Date()) / 864e5));
+  const avance = (t, x, c, d) => `<div class="tarjeta" style="gap:6px"><h2>${t}</h2>
+    ${x.t ? `<div><span class="monto" style="font-size:22px;color:${c}">${x.l}</span> <span class="sub">de ${x.t} tareas listas</span></div>
+    <div style="height:8px;background:#ECE8E2;border-radius:4px;overflow:hidden"><div style="width:${Math.round(x.l / x.t * 100)}%;height:100%;background:${c}"></div></div>`
+    : '<div class="sub">Todavía no hay tareas ligadas a los muros.</div>'}
+    <div class="sub" style="font-size:12px;line-height:1.4">${d}</div></div>`;
+  const tipos = ['Fachada', 'Calle'];
+  main.innerHTML = `
+    <div class="tres hito">
+      <div class="oscura" style="padding:16px 18px;gap:8px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Empiezan las fachadas · 22 feb · faltan ${dias} días</div>
+        <div class="monto" style="font-size:18px">${listos} de ${MUROS.length} muros listos para pintar</div>
+        <div style="display:flex;gap:4px">${MUROS.map(m => `<i style="flex:1;height:8px;border-radius:4px;background:${m.etapa >= 2 ? '#7FC8C8' : '#3A352F'}"></i>`).join('')}</div>
+        <div class="sub" style="font-size:12px">Según la columna Etapa de la pestaña Muros.</div></div>
+      ${avance('Lugar', L, 'var(--acento)', 'Permisos, bocetos, equipos de altura y materiales.')}
+      ${avance('Artistas', A, '#C24A3C', 'Acuerdos, fichas técnicas, vuelos, hotel, traslados y viáticos.')}
+    </div>
+    ${tipos.map(t => { const ms = MUROS.filter(m => m.tipo === t); return ms.length ? `<h2>${t === 'Fachada' ? 'Fachadas' : 'Murales de calle'}</h2><div class="muros">${ms.map(tarjetaMuro).join('')}</div>` : ''; }).join('')}
+    ${MUROS.some(m => tipos.indexOf(m.tipo) < 0) ? `<h2>Otros</h2><div class="muros">${MUROS.filter(m => tipos.indexOf(m.tipo) < 0).map(tarjetaMuro).join('')}</div>` : ''}`;
+  main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => verMuro(b.dataset.m));
 }
-function reqs(lista, n) {
+function listaTareas(ts) {
+  if (!ts.length) return '<div class="sub" style="padding:10px 0;border-top:1px solid #EFEAE3">Sin tareas todavía. En la hoja, escribe el ID del muro en la columna Muro de Tareas.</div>';
   const sty = { Lista: ['var(--verdeSuave)', 'var(--verde)', '✓'], Bloqueada: ['var(--rojoSuave)', 'var(--rojo)', '!'], 'En curso': ['var(--suave)', 'var(--acento2)', '…'], Pendiente: ['#ECE8E2', '#3D3832', ''] };
-  return lista.map((r, i) => {
-    const e = i < n ? 'Lista' : r[1] === 'Lista' ? 'Pendiente' : r[1];
-    const [bg, fg, ic] = sty[e];
+  const fmt = iso => iso ? iso.split('-').reverse().join('/') : 'sin fecha';
+  return ts.map(t => {
+    const [bg, fg, ic] = sty[t.estado] || sty.Pendiente;
     return `<div class="req"><span class="ic" style="background:${bg};color:${fg}">${ic}</span><div style="flex:1">
-      <div class="fila"><span class="titulo" style="font-size:14px">${esc(r[0])}</span><span style="font-size:11px;font-weight:700;color:${fg}">${e}</span></div>
-      <div class="sub" style="font-size:12px">${esc(r[2])}</div></div></div>`;
+      <div class="fila"><span class="titulo" style="font-size:14px">${esc(t.tarea)}</span><span style="font-size:11px;font-weight:700;color:${fg}">${esc(t.estado)}</span></div>
+      <div class="sub" style="font-size:12px">${esc(t.area || '')} · ${t.atrasada ? '<span class="atraso">' + fmt(t.fecha) + '</span>' : fmt(t.fecha)}${t.motivo ? ' · ' + esc(t.motivo) : ''}</div></div></div>`;
   }).join('');
 }
 function verMuro(id) {
   const m = MUROS.find(x => x.id === id);
-  app.innerHTML = cabecera(m.nombre, (m.tipo === 'fachada' ? 'Fachada' : 'Mural de calle') + ' · ' + m.zona) + `<main>
+  const cl = cuenta(m, 'lugar'), ca = cuenta(m, 'artistas');
+  app.innerHTML = cabecera(m.artista || m.id, (m.tipo === 'Calle' ? 'Mural de calle' : m.tipo || 'Muro') + ' · ' + (m.zona || 'zona por definir')) + `<main>
     <button class="enlace" id="volver">← El festival</button>
-    <div class="muestra">Vista de prueba con datos de ejemplo.</div>
     <div class="muroTop">
       <div class="tarjeta dib" style="padding:10px">${dibMuro(m.etapa, m.tipo).replace('<svg ', '<svg style="width:100%;height:auto" ')}</div>
       <div style="flex:1;display:flex;flex-direction:column;gap:10px">
         <div class="etapas">${ETAPAS.map((e, i) => `<div class="${i <= m.etapa ? 'si' : ''}"><b></b>${e}</div>`).join('')}</div>
-        ${m.frena ? `<div class="alerta"><b>Lo que frena este muro:</b> ${esc(m.frena)}.</div>` : ''}
-        <div class="dos"><button class="boton linea" style="height:44px;font-size:14px">Descargar PDF</button><button class="boton" style="height:44px;font-size:14px">+ Agregar tarea</button></div>
+        <div class="sub">${esc(m.lugar || 'Lugar por definir')} · Pinta: ${esc(m.pinta || 'por definir')}</div>
+        ${m.frena ? `<div class="alerta"><b>Lo que frena este muro:</b> ${esc(m.frena)}</div>` : ''}
+        ${m.notas ? `<div class="sub">${esc(m.notas)}</div>` : ''}
       </div>
     </div>
-    <div class="muroGrid">
-      <div class="muroCols">
-        <div class="tarjeta camino"><div class="fila"><h2 style="color:var(--acento)">El lugar</h2><b style="font-size:13px">${m.lugar} de 5</b></div>${reqs(EJ_LUGAR, m.lugar)}</div>
-        <div class="tarjeta camino art"><div class="fila"><h2 style="color:#C24A3C">Los artistas</h2><b style="font-size:13px">${m.art} de 6</b></div>${reqs(EJ_ART, m.art)}</div>
-      </div>
-      <div class="muroLado">
-        <div class="tarjeta"><h2>Recursos de este muro</h2>
-          <div class="req"><div style="flex:1"><div class="fila"><b style="font-size:13px">Equipo de altura</b><span class="frena">Choque de fechas</span></div><div class="sub" style="font-size:12px">Alquiler · 22 feb al 1 mar</div></div></div>
-          <div class="req"><div style="flex:1"><div class="fila"><b style="font-size:13px">Pintura</b><span style="font-size:11px;font-weight:700;color:var(--ambar)">Por pedir</span></div><div class="sub" style="font-size:12px">Compra masiva · litros según ficha</div></div></div>
-          <div class="req"><div style="flex:1"><div class="fila"><b style="font-size:13px">Hotel</b><span style="font-size:11px;font-weight:700;color:var(--verde)">Reservado</span></div><div class="sub" style="font-size:12px">Convenio · llegada a salida</div></div></div>
-        </div>
-        <div class="tarjeta"><h2>Bitácora del muro</h2>
-          <div style="font-size:13px;line-height:1.45"><b>Ana</b> · hoy 10:42<br>La alcaldía pide carta del condominio. La llevo el jueves.</div>
-          <div style="font-size:13px;line-height:1.45"><b>Isis</b> · ayer<br><span style="color:var(--acento);font-weight:700">@Ronald</span> ¿hablamos con el administrador?</div>
-          <input placeholder="Escribe una nota…" style="height:40px;border-radius:20px;font-size:14px">
-        </div>
-      </div>
+    <div class="muroCols">
+      <div class="tarjeta camino"><div class="fila"><h2 style="color:var(--acento)">El lugar</h2><b style="font-size:13px">${cl.listas} de ${cl.total}</b></div>${listaTareas(m.tareas.filter(t => t.camino === 'lugar'))}</div>
+      <div class="tarjeta camino art"><div class="fila"><h2 style="color:#C24A3C">Los artistas</h2><b style="font-size:13px">${ca.listas} de ${ca.total}</b></div>${listaTareas(m.tareas.filter(t => t.camino === 'artistas'))}</div>
     </div>
   </main>`;
   conectarSalir();
