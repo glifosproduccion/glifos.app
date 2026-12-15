@@ -118,26 +118,21 @@ function pintar() {
     <div><div class="paso">Tu documento</div>
       <div class="opciones" id="tipoDoc">${D.documentos.map(x => `<button type="button" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <input id="numeroDoc" placeholder="Número de documento" inputmode="text" style="margin-top:10px"></div>
-    <div><div class="paso">Cómo quieres cobrar</div>
-      <div class="opciones" id="metodo">${D.metodos.map(x => `<button type="button" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-      <div id="datosMetodo" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div>
-      <div class="ayuda">Si cobras en bolívares, se usa la tasa Binance del día del pago.</div></div>
+    <div><div class="paso">Tus datos para cobrar en bolívares</div>
+      <div id="datosMetodo" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="ayuda">Se paga en bolívares, a la tasa Binance del día del pago.</div></div>
     <div><div class="paso">Cotización (si hiciste una)</div><input id="cot" type="file" accept="image/*,application/pdf"></div>
     <label class="check"><input type="checkbox" id="ac1"> Acepto las condiciones de este acuerdo.</label>
     <label class="check"><input type="checkbox" id="ac2"> Acepto mantener la confidencialidad.</label>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="confirmar">Confirmar acuerdo</button>`;
 
-  const est = { tipoDoc: '', metodo: '' };
+  const est = { tipoDoc: '', metodo: 'Bolívares' };
   const elegir = (id, clave, fn) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     est[clave] = b.dataset.v; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b)); if (fn) fn();
   });
   elegir('tipoDoc', 'tipoDoc');
-  elegir('metodo', 'metodo', () => {
-    const c = campos[est.metodo] || [];
-    $('datosMetodo').innerHTML = c.length ? c.map((x, i) => `<div><label for="dp${i}">${esc(x[0])}</label><input id="dp${i}" data-et="${esc(x[0])}"></div>`).join('')
-      : '<div class="ayuda">En efectivo no hacen falta datos.</div>';
-  });
+  $('datosMetodo').innerHTML = campos['Bolívares'].map((x, i) => `<div><label for="dp${i}">${esc(x[0])}</label><input id="dp${i}" data-et="${esc(x[0])}"></div>`).join('');
 
   $('confirmar').onclick = async function () {
     const err = $('err'); err.classList.add('oculto');
