@@ -343,7 +343,7 @@ async function verSolicitar(mensaje) {
     'Reembolso': 'Alguien del equipo ya pagó con su dinero.',
     'Adelanto': 'Dinero para gastar y justificar después con facturas.'
   };
-  const botones = (id, lista) => `<div class="opciones" id="${id}">${lista.map(x => `<button type="button" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+  const botones = (id, lista) => `<div class="opciones" id="${id}">${lista.map(x => `<button type="button" data-v="${esc(x)}">${esc(x === 'USDT' ? 'Binance (USDT)' : x)}</button>`).join('')}</div>`;
   app.querySelector('main').innerHTML = `
     ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
     <div><div class="paso">1 · Qué estás pagando</div>${botones('tipo', OPC.tipos)}<div class="ayuda" id="ayudaTipo"></div></div>
@@ -407,10 +407,7 @@ async function verSolicitar(mensaje) {
 
   const camposMetodo = {
     'Bolívares': [['banco', 'Banco'], ['cedula', 'Cédula'], ['cuenta', 'Teléfono (pago móvil) o número de cuenta']],
-    'USDT': [['binance', 'Binance ID o correo de Binance']],
-    'Zelle': [['zelle', 'Correo o teléfono de Zelle'], ['titular', 'Nombre del titular']],
-    'PayPal': [['paypal', 'Correo de PayPal']],
-    'Efectivo': []
+    'USDT': [['binance', 'Binance ID o correo de Binance']]
   };
   elegir('metodo', 'metodo', () => {
     const campos = camposMetodo[estado.metodo] || [];

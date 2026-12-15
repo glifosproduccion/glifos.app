@@ -9,9 +9,9 @@
 
 const NIVEL_DIRECCION = 'Dirección';
 const DIAS_SESION = 30;
-const FORMAS_DE_PAGO = ['Bolívares (tasa Binance)', 'Bolívares (tasa BCV)', 'USDT (Binance)', 'Zelle', 'PayPal', 'Efectivo'];
+const FORMAS_DE_PAGO = ['Bolívares (tasa Binance)', 'USDT (Binance)'];
 const TIPOS_DE_GASTO = ['Compra o servicio', 'Reembolso', 'Adelanto'];
-const METODOS_SOLICITUD = ['Bolívares', 'USDT', 'Zelle', 'PayPal', 'Efectivo'];
+const METODOS_SOLICITUD = ['Bolívares', 'USDT'];
 // Estas categorías se pagan por acuerdo de pago, no por solicitud.
 const CATEGORIAS_POR_ACUERDO = ['Pago a artistas', 'Equipo fijo', 'Equipo por día'];
 const COLS_SOLICITUD = 19;
