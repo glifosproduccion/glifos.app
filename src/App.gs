@@ -9,11 +9,17 @@
 
 const NIVEL_DIRECCION = 'Dirección';
 const DIAS_SESION = 30;
-const FORMAS_DE_PAGO = ['Bolívares (tasa Binance)', 'Bolívares (tasa BCV)', 'USDT (Binance)', 'Zelle', 'PayPal'];
+const FORMAS_DE_PAGO = ['Bolívares (tasa Binance)', 'Bolívares (tasa BCV)', 'USDT (Binance)', 'Zelle', 'PayPal', 'Efectivo'];
+const TIPOS_DE_GASTO = ['Compra o servicio', 'Reembolso', 'Adelanto'];
+const METODOS_SOLICITUD = ['Bolívares', 'USDT', 'Zelle', 'PayPal', 'Efectivo'];
+// Estas categorías se pagan por acuerdo de pago, no por solicitud.
+const CATEGORIAS_POR_ACUERDO = ['Pago a artistas', 'Equipo fijo', 'Equipo por día'];
+const COLS_SOLICITUD = 19;
 
 // Columnas de Solicitudes (1 = A)
 const S = { ID: 1, FECHA: 2, CORREO: 3, AREA: 4, CATEGORIA: 5, ZONA: 6, ITEM: 7, DESCRIPCION: 8, PROVEEDOR: 9,
-            MONTO: 10, NECESARIO: 11, FACTURA: 12, ESTADO: 13, APROBO: 14, FECHA_APROB: 15, NOTA: 16 };
+            MONTO: 10, NECESARIO: 11, FACTURA: 12, ESTADO: 13, APROBO: 14, FECHA_APROB: 15, NOTA: 16,
+            TIPO: 17, METODO: 18, DATOS_PAGO: 19 };
 
 /* ───────────── Página ───────────── */
 
@@ -90,8 +96,10 @@ function iniciar(token) {
 
 /** Lista de partidas e ítems de zona para pedir un pago, con su categoría. */
 function opcionesSolicitud(token) {
-  sesion_(token);
-  return { partidas: mapaPartidas_() };
+  const yo = sesion_(token);
+  const r = { partidas: mapaPartidas_(), tipos: TIPOS_DE_GASTO, metodos: METODOS_SOLICITUD };
+  if (yo.nivel === NIVEL_DIRECCION) r.libre = mapaCategorias_(); // el presupuesto solo lo ve Dirección
+  return r;
 }
 
 function crearSolicitud(token, datos, archivo) {
@@ -99,10 +107,15 @@ function crearSolicitud(token, datos, archivo) {
   if (yo.nivel !== NIVEL_DIRECCION && yo.nivel !== 'Director de área') throw new Error('Solo Dirección y directores de área pueden pedir pagos.');
   const mapa = mapaPartidas_();
   const elegida = mapa.filter(function (p) { return p.nombre === datos.partida; })[0];
-  if (!elegida) throw new Error('Elige una partida o ítem de la lista.');
+  if (TIPOS_DE_GASTO.indexOf(datos.tipo) < 0) throw new Error('Elige qué estás pagando.');
+  if (!elegida) throw new Error('Elige la categoría y el ítem.');
+  if (!String(datos.proveedor || '').trim()) throw new Error('Escribe a quién se le paga.');
+  if (METODOS_SOLICITUD.indexOf(datos.metodo) < 0) throw new Error('Elige el método de pago.');
+  if (datos.metodo !== 'Efectivo' && !String(datos.datosPago || '').trim()) throw new Error('Completa los datos para pagar.');
   const monto = Number(datos.monto);
   if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
-  if (!String(datos.descripcion || '').trim()) throw new Error('Describe el gasto.');
+  if (!String(datos.descripcion || '').trim()) throw new Error('Escribe el detalle del gasto.');
+  if (datos.tipo !== 'Adelanto' && !(archivo && archivo.base64)) throw new Error('Sube la factura o cotización.');
 
   let enlace = '';
   if (archivo && archivo.base64) {
@@ -111,7 +124,7 @@ function crearSolicitud(token, datos, archivo) {
   }
 
   const id = 'S-' + Utilities.formatDate(new Date(), 'America/Caracas', 'yyMMdd-HHmmss');
-  const fila = new Array(16).fill('');
+  const fila = new Array(COLS_SOLICITUD).fill('');
   fila[S.ID - 1] = id;
   fila[S.FECHA - 1] = new Date();
   fila[S.CORREO - 1] = yo.correo;
@@ -125,11 +138,14 @@ function crearSolicitud(token, datos, archivo) {
   fila[S.NECESARIO - 1] = datos.necesario ? new Date(datos.necesario + 'T12:00:00') : '';
   fila[S.FACTURA - 1] = enlace;
   fila[S.ESTADO - 1] = 'Solicitada';
+  fila[S.TIPO - 1] = datos.tipo;
+  fila[S.METODO - 1] = datos.metodo;
+  fila[S.DATOS_PAGO - 1] = String(datos.datosPago || '').trim();
 
   conBloqueo_(function () { hoja_('Solicitudes').appendRow(fila); });
 
   avisar_(correosDireccion_(), 'Glifos · Nueva solicitud de pago: ' + elegida.nombre,
-    yo.nombre + ' pide ' + monto + ' USD para ' + elegida.nombre + '.\n' + fila[S.DESCRIPCION - 1] +
+    yo.nombre + ' pide ' + monto + ' USD para ' + elegida.nombre + ' (' + datos.tipo + ', ' + datos.metodo + ').\n' + fila[S.DESCRIPCION - 1] +
     '\n\nEntra a la app para aprobarla.');
   return { ok: true, id: id };
 }
@@ -241,12 +257,12 @@ function mapaPartidas_() {
   p.forEach(function (f) {
     const nombre = f[14]; // O
     const fuera = ['Por repartir', 'Fee de producción', 'Reserva general'];
-    if (nombre && fuera.indexOf(f[2]) < 0) lista.push({ nombre: nombre, categoria: f[2], zona: '' });
+    if (nombre && fuera.indexOf(f[2]) < 0 && CATEGORIAS_POR_ACUERDO.indexOf(f[2]) < 0) lista.push({ nombre: nombre, item: nombre, categoria: f[2], zona: '' });
   });
   const z = hoja_('Zonas').getRange(17, 1, 184, 17).getValues();
   z.forEach(function (f) {
     const nombre = f[16]; // Q
-    if (nombre) lista.push({ nombre: nombre, categoria: f[14], zona: f[0] }); // O, A
+    if (nombre && CATEGORIAS_POR_ACUERDO.indexOf(f[14]) < 0) lista.push({ nombre: nombre, item: f[2], categoria: f[14], zona: f[0] }); // C, O, A
   });
   return lista;
 }
@@ -265,13 +281,13 @@ function leerSolicitudes_() {
   const hoja = hoja_('Solicitudes');
   const n = hoja.getLastRow() - 1;
   if (n < 1) return [];
-  return hoja.getRange(2, 1, n, 16).getValues()
+  return hoja.getRange(2, 1, n, COLS_SOLICITUD).getValues()
     .filter(function (f) { return f[0]; })
     .map(filaASolicitud_);
 }
 
 function leerFila_(hoja, fila) {
-  return filaASolicitud_(hoja.getRange(fila, 1, 1, 16).getValues()[0]);
+  return filaASolicitud_(hoja.getRange(fila, 1, 1, COLS_SOLICITUD).getValues()[0]);
 }
 
 function filaASolicitud_(f) {
@@ -279,7 +295,8 @@ function filaASolicitud_(f) {
   return {
     id: f[0], fecha: fecha(f[1]), correo: f[2], area: f[3], categoria: f[4], zona: f[5], item: f[6],
     descripcion: f[7], proveedor: f[8], monto: Number(f[9]) || 0, necesario: fecha(f[10]), factura: f[11],
-    estado: f[12], aprobo: f[13], fechaAprob: fecha(f[14]), nota: f[15]
+    estado: f[12], aprobo: f[13], fechaAprob: fecha(f[14]), nota: f[15],
+    tipo: f[16] || '', metodo: f[17] || '', datosPago: f[18] || ''
   };
 }
 

@@ -43,6 +43,11 @@
   .boton:disabled { opacity:.5; }
   .boton.linea { background:transparent; color:var(--tinta); border:1.5px solid var(--tinta); }
   .boton.verde { background:#1E7A3E; }
+  .opciones { display:flex; flex-wrap:wrap; gap:8px; }
+  .opciones button { height:40px; padding:0 14px; border:1px solid #D6CFC5; border-radius:999px; background:#fff; font:inherit; font-size:14px; font-weight:600; color:var(--tinta); cursor:pointer; }
+  .opciones button.activo { background:var(--acento); border-color:var(--acento); color:#fff; }
+  .ayuda { font-size:12px; color:#6F6A64; margin-top:6px; }
+  .paso { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--acento); margin-bottom:4px; }
   .enlace { background:none; border:0; color:var(--acento); font:inherit; font-size:14px; font-weight:600; padding:8px 0; cursor:pointer; text-align:left; }
   nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--borde); display:flex; justify-content:center; }
   nav .dentro { max-width:560px; width:100%; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
@@ -229,40 +234,108 @@ function verInicio(r) {
 
 /* ───────── Pedir pago ───────── */
 let PARTIDAS = null;
+let OPC = null;
 async function verSolicitar(mensaje) {
   marcarNav('solicitar');
   app.innerHTML = cabecera('Pedir pago', YO.nombre + (YO.area ? ' · ' + YO.area : '')) + '<main><div class="cargando">Cargando…</div></main>';
   conectarSalir();
-  if (!PARTIDAS) PARTIDAS = (await srv('opcionesSolicitud', TOKEN)).partidas;
-  const grupos = {};
-  PARTIDAS.forEach(p => { (grupos[p.categoria || 'Otras'] = grupos[p.categoria || 'Otras'] || []).push(p); });
-  const opciones = Object.keys(grupos).sort().map(g =>
-    `<optgroup label="${esc(g)}">${grupos[g].map(p => `<option>${esc(p.nombre)}</option>`).join('')}</optgroup>`).join('');
+  if (!OPC) OPC = await srv('opcionesSolicitud', TOKEN);
+  PARTIDAS = OPC.partidas;
+  const cats = [...new Set(PARTIDAS.map(p => p.categoria).filter(Boolean))].sort();
+  const ayudaTipo = {
+    'Compra o servicio': 'Se le paga directo a un proveedor.',
+    'Reembolso': 'Alguien del equipo ya pagó con su dinero.',
+    'Adelanto': 'Dinero para gastar y justificar después con facturas.'
+  };
+  const botones = (id, lista) => `<div class="opciones" id="${id}">${lista.map(x => `<button type="button" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   app.querySelector('main').innerHTML = `
     ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
-    <div><label for="partida">¿Para qué es?</label>
-      <select id="partida"><option value="">Elige partida o ítem de zona</option>${opciones}</select>
-      <div class="sub" id="cat" style="margin-top:6px"></div></div>
-    <div><label for="desc">Descripción del gasto</label><textarea id="desc"></textarea></div>
+    <div><div class="paso">1 · Qué estás pagando</div>${botones('tipo', OPC.tipos)}<div class="ayuda" id="ayudaTipo"></div></div>
+    <div><div class="paso">2 · Categoría</div>
+      <select id="cat"><option value="">Elige la categoría</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+    <div id="bloqueZona" class="oculto"><div class="paso">Zona</div><div class="opciones" id="zona"></div></div>
+    <div id="bloqueItem" class="oculto"><div class="paso">3 · Ítem</div><select id="item"></select>
+      <div class="ayuda" id="libre"></div></div>
+    <div><div class="paso">4 · A quién se le paga</div><input id="prov" placeholder="Nombre de la persona o empresa"></div>
+    <div><div class="paso">5 · Método de pago</div>${botones('metodo', OPC.metodos)}
+      <div id="datosMetodo" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div></div>
     <div class="dos">
-      <div><label for="monto">Monto (USD)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
-      <div><label for="nec">Lo necesito para</label><input id="nec" type="date"></div>
+      <div><div class="paso">6 · Monto (USD)</div><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      <div><div class="paso">Pagar antes del</div><input id="nec" type="date"></div>
     </div>
-    <div><label for="prov">Proveedor</label><input id="prov"></div>
-    <div><label for="fact">Foto de la factura o presupuesto</label><input id="fact" type="file" accept="image/*,application/pdf"></div>
+    <div><div class="paso">7 · Detalle</div><textarea id="desc" placeholder="Qué se compra y para qué"></textarea></div>
+    <div><div class="paso">8 · Factura o cotización</div><input id="fact" type="file" accept="image/*,application/pdf">
+      <div class="ayuda" id="ayudaFact">Obligatoria en compras y reembolsos.</div></div>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="enviar">Enviar a Dirección</button>`;
-  const sel = document.getElementById('partida');
-  sel.onchange = () => { const p = PARTIDAS.find(x => x.nombre === sel.value); document.getElementById('cat').textContent = p ? 'Categoría: ' + p.categoria + (p.zona ? ' · ' + p.zona : '') : ''; };
-  document.getElementById('enviar').onclick = async function () {
-    const err = document.getElementById('err'); err.classList.add('oculto');
+
+  const estado = { tipo: '', zona: '', metodo: '' };
+  const $ = id => document.getElementById(id);
+  const elegir = (id, clave, alCambiar) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    estado[clave] = b.dataset.v;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+    if (alCambiar) alCambiar();
+  });
+
+  elegir('tipo', 'tipo', () => {
+    $('ayudaTipo').textContent = ayudaTipo[estado.tipo] || '';
+    $('ayudaFact').textContent = estado.tipo === 'Adelanto' ? 'Opcional en adelantos. Las facturas se suben después.' : 'Obligatoria en compras y reembolsos.';
+  });
+
+  const llenarItems = () => {
+    const lista = PARTIDAS.filter(p => p.categoria === $('cat').value && (p.zona || '') === estado.zona);
+    $('item').innerHTML = (lista.length > 1 ? '<option value="">Elige el ítem</option>' : '') +
+      lista.map(p => `<option value="${esc(p.nombre)}">${esc(p.item || p.nombre)}</option>`).join('');
+    $('bloqueItem').classList.toggle('oculto', !lista.length);
+    mostrarLibre();
+  };
+  const mostrarLibre = () => {
+    const c = OPC.libre && OPC.libre[$('cat').value];
+    $('libre').textContent = c ? 'Libre en ' + $('cat').value + ': ' + usd(c.libre) + ' USD de ' + usd(c.presupuesto) : '';
+  };
+  $('cat').onchange = () => {
+    const delaCat = PARTIDAS.filter(p => p.categoria === $('cat').value);
+    const zonas = [...new Set(delaCat.map(p => p.zona || ''))];
+    estado.zona = '';
+    if (zonas.length > 1 || (zonas.length === 1 && zonas[0])) {
+      $('zona').innerHTML = zonas.map(z => `<button type="button" data-v="${esc(z)}">${esc(z || 'General')}</button>`).join('');
+      $('bloqueZona').classList.remove('oculto');
+      $('bloqueItem').classList.add('oculto');
+      elegir('zona', 'zona', llenarItems);
+      if (zonas.length === 1) $('zona').querySelector('button').click();
+    } else {
+      $('bloqueZona').classList.add('oculto');
+      llenarItems();
+    }
+  };
+
+  const camposMetodo = {
+    'Bolívares': [['banco', 'Banco'], ['cedula', 'Cédula'], ['cuenta', 'Teléfono (pago móvil) o número de cuenta']],
+    'USDT': [['binance', 'Binance ID o correo de Binance']],
+    'Zelle': [['zelle', 'Correo o teléfono de Zelle'], ['titular', 'Nombre del titular']],
+    'PayPal': [['paypal', 'Correo de PayPal']],
+    'Efectivo': []
+  };
+  elegir('metodo', 'metodo', () => {
+    const campos = camposMetodo[estado.metodo] || [];
+    $('datosMetodo').innerHTML = campos.length
+      ? campos.map(c => `<div><label for="dp_${c[0]}">${esc(c[1])}</label><input id="dp_${c[0]}" data-et="${esc(c[1])}"></div>`).join('')
+      : '<div class="ayuda">En efectivo no hacen falta datos.</div>';
+  });
+
+  $('enviar').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto');
+    const vacios = [...$('datosMetodo').querySelectorAll('input')].filter(i => !i.value.trim());
+    if (vacios.length) { err.textContent = 'Completa: ' + vacios.map(i => i.dataset.et).join(', ') + '.'; err.classList.remove('oculto'); return; }
+    const datosPago = [...$('datosMetodo').querySelectorAll('input')].map(i => i.dataset.et + ': ' + i.value.trim()).join(' · ');
     this.disabled = true; this.textContent = 'Enviando…';
     try {
-      const archivo = await leerArchivo(document.getElementById('fact'));
+      const archivo = await leerArchivo($('fact'));
       await srv('crearSolicitud', TOKEN, {
-        partida: sel.value, descripcion: document.getElementById('desc').value,
-        monto: document.getElementById('monto').value, necesario: document.getElementById('nec').value,
-        proveedor: document.getElementById('prov').value }, archivo);
+        tipo: estado.tipo, partida: $('item').value, proveedor: $('prov').value,
+        metodo: estado.metodo, datosPago: datosPago,
+        monto: $('monto').value, necesario: $('nec').value, descripcion: $('desc').value }, archivo);
+      OPC = null;
       verSolicitar('Solicitud enviada. Te avisamos por correo cuando Dirección la revise.');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar a Dirección'; }
   };
@@ -298,7 +371,8 @@ async function verAprobar() {
       <div class="fila"><div><div class="titulo">${esc(s.item)}</div><div class="sub">${esc(s.correo)} · ${esc(s.fecha)}</div></div>
         <span class="monto" style="font-size:20px">${usd(s.monto)}</span></div>
       <div style="font-size:14px">${esc(s.descripcion)}</div>
-      <div class="sub">Proveedor: ${esc(s.proveedor || '—')} · Para el: ${esc(s.necesario || '—')}
+      ${s.tipo ? `<div class="sub"><b>${esc(s.tipo)}</b> · ${esc(s.metodo)}</div>` : ''}
+      <div class="sub">A quién: ${esc(s.proveedor || '—')} · Pagar antes del: ${esc(s.necesario || '—')}
         ${s.factura ? ` · <a href="${esc(s.factura)}" target="_blank">Ver factura</a>` : ''}</div>
       ${c ? `<div class="oscura" style="padding:12px 14px;gap:6px">
         <div class="sub" style="font-size:12px">${esc(s.categoria)}</div>
@@ -332,7 +406,7 @@ async function verPagar() {
   main.innerHTML = lista.map((s, i) => `
     <button class="tarjeta click" data-i="${i}">
       <div class="fila"><span class="titulo">${esc(s.item)}</span><span class="monto" style="font-size:18px">${usd(s.monto)}</span></div>
-      <div class="sub">${esc(s.correo)} · aprobada ${esc(s.fechaAprob)}</div>
+      <div class="sub">${esc(s.proveedor || '')}${s.metodo ? ' · ' + esc(s.metodo) : ''} · aprobada ${esc(s.fechaAprob)}</div>
     </button>`).join('');
   main.querySelectorAll('[data-i]').forEach(b => b.onclick = () => formularioPago(lista[b.dataset.i], op.formas));
 }
@@ -340,18 +414,23 @@ async function verPagar() {
 function formularioPago(s, formas) {
   const main = app.querySelector('main');
   main.innerHTML = `
-    <div class="tarjeta"><div class="titulo">${esc(s.item)}</div><div class="sub">${usd(s.monto)} USD · ${esc(s.descripcion)}</div></div>
+    <div class="tarjeta"><div class="titulo">${esc(s.item)}</div><div class="sub">${usd(s.monto)} USD · ${esc(s.descripcion)}</div>
+      <div style="font-size:14px"><b>Pagar a:</b> ${esc(s.proveedor || '—')}${s.metodo ? ' · ' + esc(s.metodo) : ''}</div>
+      ${s.datosPago ? `<div style="font-size:14px">${esc(s.datosPago)}</div>` : ''}
+      ${s.factura ? `<a href="${esc(s.factura)}" target="_blank" style="font-size:14px">Ver factura</a>` : ''}</div>
     <div><label for="forma">Forma de pago</label><select id="forma">${formas.map(f => `<option>${esc(f)}</option>`).join('')}</select></div>
     <div class="dos" id="bloqueTasa">
       <div><label for="tasa">Tasa del día (Bs)</label><input id="tasa" type="number" inputmode="decimal" step="0.01"></div>
       <div><label>Bs a transferir</label><div id="bs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#EFEAE3;border:0">—</div></div>
     </div>
     <div><label for="com">Comisión de la plataforma (USD)</label><input id="com" type="number" inputmode="decimal" step="0.01" value="0"></div>
-    <div><label for="comp">Comprobante</label><input id="comp" type="file" accept="image/*,application/pdf"></div>
+    <div><label for="comp">Comprobante o recibo</label><input id="comp" type="file" accept="image/*,application/pdf"></div>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="guardar">Guardar pago</button>
     <button class="enlace" id="volver">Volver</button>`;
   const forma = document.getElementById('forma'), tasa = document.getElementById('tasa');
+  const sugerida = formas.find(f => s.metodo && f.indexOf(s.metodo) === 0);
+  if (sugerida) forma.value = sugerida;
   const actualizar = () => {
     const usa = forma.value.indexOf('Bolívares') === 0 || forma.value === 'USDT (Binance)';
     document.getElementById('bloqueTasa').classList.toggle('oculto', !usa);

@@ -24,8 +24,8 @@ const PESTANAS = {
   'Cuotas': ['ID del acuerdo', 'N.º', 'Fecha', 'Monto USD', 'Recibo (enlace)', 'Estado'],
   'Documentos': ['Correo de la persona', 'Tipo de documento', 'Número', 'Registrado el'],
   'Solicitudes': ['ID', 'Fecha', 'Correo de quien pide', 'Área', 'Categoría', 'Zona', 'Ítem', 'Descripción',
-                  'Proveedor', 'Monto USD', 'Necesario para', 'Factura (enlace)', 'Estado', 'Aprobó',
-                  'Fecha de aprobación', 'Nota'],
+                  'A quién se le paga', 'Monto USD', 'Pagar antes del', 'Factura (enlace)', 'Estado', 'Aprobó',
+                  'Fecha de aprobación', 'Nota', 'Tipo', 'Método de pago', 'Datos de pago'],
   'Tareas': ['ID', 'Origen', 'Código del modelo', 'Zona', 'Etapa', 'Nivel', 'Tarea', 'Área',
              'Correo del responsable', 'Fecha límite', 'Depende de', 'Estado', 'Motivo de bloqueo',
              'Evidencia (enlace)', 'Actualizada el']
