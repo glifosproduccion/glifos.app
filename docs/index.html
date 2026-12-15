@@ -891,13 +891,20 @@ function verFestival() {
   marcarNav('festival');
   const listos = MUROS.filter(m => m.etapa >= 2).length;
   const L = MUROS.reduce((a, m) => a + m.lugar, 0), A = MUROS.reduce((a, m) => a + m.art, 0);
+  const dias = Math.max(0, Math.ceil((new Date('2027-02-15T00:00:00-04:00') - new Date()) / 864e5));
+  const avance = (t, n, tot, c, d) => `<div class="tarjeta" style="gap:6px"><h2>${t}</h2>
+    <div><span class="monto" style="font-size:22px;color:${c}">${n}</span> <span class="sub">de ${tot} pasos listos</span></div>
+    <div style="height:8px;background:#ECE8E2;border-radius:4px;overflow:hidden"><div style="width:${Math.round(n / tot * 100)}%;height:100%;background:${c}"></div></div>
+    <div class="sub" style="font-size:12px;line-height:1.4">${d}</div></div>`;
   app.innerHTML = cabecera('El festival', '10 muros · conversatorio · 5 al 7 de marzo de 2027') + `<main>
     <div class="muestra">Vista de prueba con datos de ejemplo. Todavía no lee la hoja.</div>
     <div class="tres hito">
-      <div class="oscura" style="padding:14px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Próximo hito · 15 feb</div>
-        <div class="monto" style="font-size:18px">${listos} de 10 muros listos para pintar</div></div>
-      <div class="tarjeta"><h2>Lugar</h2><div class="monto" style="font-size:20px;color:var(--acento)">${L}/50</div></div>
-      <div class="tarjeta"><h2>Artistas</h2><div class="monto" style="font-size:20px;color:#C24A3C">${A}/60</div></div>
+      <div class="oscura" style="padding:16px 18px;gap:8px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Próximo hito · 15 feb · faltan ${dias} días</div>
+        <div class="monto" style="font-size:18px">${listos} de 10 muros listos para pintar</div>
+        <div style="display:flex;gap:4px">${MUROS.map(m => `<i style="flex:1;height:8px;border-radius:4px;background:${m.etapa >= 2 ? '#7FC8C8' : '#3A352F'}"></i>`).join('')}</div>
+        <div class="sub" style="font-size:12px">Listo para pintar = lugar con permiso, equipo y materiales, y artista con boceto aprobado.</div></div>
+      ${avance('Lugar', L, 50, 'var(--acento)', 'Permisos, bocetos, equipos de altura y materiales de los 10 muros.')}
+      ${avance('Artistas', A, 60, '#C24A3C', 'Acuerdos, fichas técnicas, vuelos, hotel, traslados y viáticos.')}
     </div>
     <h2>Fachadas</h2><div class="muros">${MUROS.filter(m => m.tipo === 'fachada').map(tarjetaMuro).join('')}</div>
     <h2>Murales de calle</h2><div class="muros">${MUROS.filter(m => m.tipo === 'calle').map(tarjetaMuro).join('')}</div>
