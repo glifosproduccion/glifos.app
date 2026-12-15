@@ -14,8 +14,8 @@ const A = { ID: 1, NOMBRE: 2, CORREO: 3, AREA: 4, ZONA: 5, NIVEL: 6, CARGO: 7, P
 const COLS_ACUERDO = 18;
 const CUOTAS = [
   { n: 1, pct: 0.50, cuando: 'Al confirmar el acuerdo' },
-  { n: 2, pct: 0.25, cuando: 'A mitad del trabajo' },
-  { n: 3, pct: 0.25, cuando: 'Al entregar o terminar el trabajo' }
+  { n: 2, pct: 0.25, cuando: 'A mitad del trabajo · fecha estimada' },
+  { n: 3, pct: 0.25, cuando: 'Al entregar o terminar el trabajo · fecha estimada' }
 ];
 const TIPOS_DOCUMENTO = ['V', 'E', 'Pasaporte'];
 const TIPO_CUOTA = 'Cuota de acuerdo';
@@ -23,19 +23,36 @@ const TIPO_CUOTA = 'Cuota de acuerdo';
 /* ───────────── Textos del acuerdo ───────────── */
 
 function textoAcuerdo_() {
+  const ent = entidad_();
+  const partes = ent.nombre
+    ? 'Este acuerdo se celebra entre tú y ' + ent.nombre + (ent.rif ? ' (RIF ' + ent.rif + ')' : '') +
+      (ent.representante ? ', representada por ' + ent.representante : '') + ', en adelante "la producción".'
+    : 'Este acuerdo se celebra entre tú y la producción del festival Glifos, en adelante "la producción". Los datos de la entidad legal se agregarán cuando esté constituida.';
   return {
-    condiciones: [
-      'Este acuerdo confirma el monto, la forma y las fechas de pago por tu participación en Glifos, del 5 al 7 de marzo de 2027 en Caracas. El monto se acuerda en dólares y se paga en la forma que elegiste. Si es en bolívares, se usa la tasa Binance del día del pago.',
-      'Cada cuota se paga en la fecha indicada, siempre que el trabajo de esa etapa esté al día. Si por alguna razón no puedes seguir, se paga la parte del trabajo hecha hasta ese momento, y lo mismo si el festival cambia o se cancela por causas ajenas a la producción.',
-      'El material, las fotos y los videos del festival pueden usarse para comunicar el proyecto, con mención a tu nombre o al de tu equipo.'
-    ],
-    confidencialidad: [
-      'Durante tu trabajo en Glifos vas a recibir información que todavía no es pública: presupuestos, montos, nombres de artistas, ubicación de los muros, fechas, permisos, datos de personas y planes de producción. Esa información es solo para tu trabajo en el festival. No la compartas con terceros, no la publiques y no la uses para otros fines.',
-      'Nada del festival se publica en redes ni en medios (fotos, avances, nombres o lugares) hasta que el equipo de Comunicaciones lo haya anunciado. Si tienes dudas sobre algo, pregunta antes.',
-      'Este compromiso vale desde que aceptas este acuerdo y hasta el cierre del festival. Si no se cumple, la producción puede dar por terminado el acuerdo y pagar solo el trabajo hecho hasta ese momento.'
+    secciones: [
+      { t: 'El trabajo', p: partes + ' Confirma tu participación en Glifos (nombre provisional), festival de arte urbano en Caracas con actividades públicas del 5 al 7 de marzo de 2027 y fases de producción previas. El acuerdo sigue vigente con el nombre definitivo que adopte el festival. Termina al cierre del festival o con la entrega de tu último trabajo, y no implica renovación ni participación en ediciones futuras.' },
+      { t: 'Cómo trabajas', p: 'Trabajas de forma independiente, con tus propios medios y criterio. Solo coordinas con la producción los tiempos de trabajo y las normas de seguridad. Este acuerdo no crea relación laboral, sociedad ni exclusividad. Eres responsable de tus obligaciones tributarias.' },
+      { t: 'Pagos', p: 'El monto se acuerda en dólares y es el único pago por tu trabajo. Los gastos extra (traslados, materiales, comidas) solo se cubren si la producción los aprueba por escrito antes. Si cobras en bolívares, se usa la tasa Binance del día del pago: el promedio de los cinco primeros anuncios de venta de USDT en Binance P2P, consultado entre las 9:00 y las 10:00 a. m., hora de Caracas. La producción guarda una captura de esa consulta con cada comprobante. Lo pagado en bolívares cancela esa parte del monto, aunque la tasa cambie después.' },
+      { t: 'Cuotas', p: 'Cada cuota se paga cuando la producción confirma que el trabajo de esa etapa está entregado. Las fechas son estimadas, porque los pagos dependen de los desembolsos que recibe el proyecto. Una cuota puede adelantarse o retrasarse según la llegada de esos fondos, y la producción te avisará si una fecha cambia. Por cada pago entregas un recibo o factura, y la producción puede retener el siguiente pago mientras falte ese documento.' },
+      { t: 'Representación del festival', p: 'No puedes negociar, comprometer pagos ni firmar acuerdos a nombre del festival sin autorización escrita. Tampoco puedes recibir pagos, comisiones ni regalos de proveedores relacionados con tu trabajo, ni usar el nombre, el logo o las redes del festival para fines propios.' },
+      { t: 'Seguridad y conducta', p: 'La producción entrega el equipo de seguridad necesario. Lo usas, sobre todo en trabajo en altura, y sigues las normas de producción y de convivencia con las comunidades. Si decides no usarlo o no sigues las instrucciones de seguridad, la responsabilidad por lo que pase es tuya. Avisas por escrito y de inmediato cualquier retraso o impedimento, y no cedes ni subcontratas tu trabajo sin autorización. La violencia, el acoso, la discriminación o el trabajo bajo efectos de alcohol o drogas son motivo para terminar el acuerdo de inmediato, y en ese caso solo se paga el trabajo entregado hasta ese momento.' },
+      { t: 'Equipos y materiales', p: 'Los equipos, materiales, credenciales y radios que recibas son del festival y se devuelven al terminar. Si se pierden o dañan por descuido, su costo puede descontarse del pago pendiente.' },
+      { t: 'Imagen y material', p: 'Autorizas el uso de tu nombre, imagen y voz en fotos, videos, entrevistas y registros del festival para documentarlo y promocionarlo, sin pago adicional. Si una marca o patrocinante quiere usarlos en su publicidad, se te pedirá permiso antes. El material que produzcas como parte de tu trabajo (registros, fotos, diseños, textos, piezas) queda para el festival. Siempre se reconoce tu autoría, y puedes mostrarlo en tu portafolio con crédito del festival una vez publicado.' },
+      { t: 'Garantías', p: 'Garantizas que lo que entregas es original, que no infringe derechos de terceros y que nada te impide aceptar este acuerdo. Respondes por tus declaraciones públicas durante el festival.' },
+      { t: 'Confidencialidad', p: 'Durante tu trabajo en Glifos vas a recibir información que todavía no es pública: presupuestos, financiadores, montos, nombres de artistas, ubicación de los muros, fechas, permisos, datos de personas y planes de producción. Esa información es solo para tu trabajo en el festival. No la compartas, no la publiques y no la uses para otros fines. Los datos de artistas, vecinos y proveedores no se guardan ni se comparten al terminar. Nada del festival se publica en redes ni en medios hasta que Comunicaciones lo haya anunciado, y tu participación puedes comunicarla cuando la producción la haya hecho pública. Este compromiso vale hasta el cierre del festival.' },
+      { t: 'Al terminar', p: 'Entregas los archivos, accesos y contraseñas del festival que tengas, y dejas de usarlos.' },
+      { t: 'Si algo cambia', p: 'El acuerdo puede terminar de mutuo acuerdo, o si una de las partes incumple algo grave y no lo corrige dentro de los cinco días hábiles siguientes al aviso. Si el festival se suspende o cancela por causas ajenas a la producción, se paga el trabajo hecho hasta ese momento, sin otra indemnización. La responsabilidad de la producción frente a ti no supera el monto de este acuerdo.' },
+      { t: 'Validez y avisos', p: 'Aceptar este acuerdo en línea tiene el mismo valor que firmarlo. Queda registro de la fecha, la hora, el correo y el documento con que se aceptó. Las comunicaciones de este acuerdo se hacen al correo con que lo confirmaste.' }
     ],
     cierre: 'Al aceptar confirmas que los datos son correctos y que estás de acuerdo con estas condiciones.'
   };
+}
+
+/** Datos de la entidad legal, desde la pestaña Config (vacíos hasta que exista). */
+function entidad_() {
+  const filas = hoja_('Config').getRange(2, 1, 40, 2).getValues();
+  const v = function (k) { const f = filas.filter(function (x) { return x[0] === k; })[0]; return f ? String(f[1] || '').trim() : ''; };
+  return { nombre: v('Entidad legal'), rif: v('RIF de la entidad'), representante: v('Representante') };
 }
 
 /* ───────────── Dirección: precargar y seguir acuerdos ───────────── */
@@ -356,7 +373,6 @@ function siguienteIdPersona_(filas) {
 function htmlPdf_(d) {
   const t = textoAcuerdo_();
   const e = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
-  const p = function (lista) { return lista.map(function (x) { return '<p>' + e(x) + '</p>'; }).join(''); };
   return '<html><head><meta charset="utf-8"><style>' +
     'body{font-family:Arial,sans-serif;font-size:11pt;color:#1A1714;line-height:1.5;margin:36px}' +
     'h1{font-size:20pt;margin:0 0 4px}h2{font-size:12pt;margin:22px 0 6px;color:#0F6E74}' +
@@ -371,7 +387,7 @@ function htmlPdf_(d) {
     '<tr><th>Cobro</th><td>' + e(d.metodo) + (d.datosPago ? ' · ' + e(d.datosPago) : '') + '</td></tr></table>' +
     '<h2>Cuotas</h2><table><tr><th>N.º</th><th>%</th><th>Monto USD</th><th>Cuándo</th><th>Fecha</th></tr>' +
     d.cuotas.map(function (c) { return '<tr><td>' + c.n + '</td><td>' + c.pct + '%</td><td>' + c.monto + '</td><td>' + e(c.cuando) + '</td><td>' + e(c.fecha) + '</td></tr>'; }).join('') +
-    '</table><h2>Condiciones</h2>' + p(t.condiciones) + '<h2>Confidencialidad</h2>' + p(t.confidencialidad) +
+    '</table>' + t.secciones.map(function (x) { return '<h2>' + e(x.t) + '</h2><p>' + e(x.p) + '</p>'; }).join('') +
     '<p>' + e(t.cierre) + '</p><p class="sub">Aceptado en línea por ' + e(d.nombre) + ' (' + e(d.correo) + ') el ' + e(d.fecha) + '.</p>' +
     '</body></html>';
 }

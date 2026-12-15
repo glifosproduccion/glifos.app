@@ -112,9 +112,8 @@ function pintar() {
       <table class="cuotas">${D.cuotas.map(c => `<tr><td><b>${c.pct}%</b></td><td>${usd(c.monto)} USD</td>
         <td style="text-align:right">${esc(c.cuando)}${c.fecha ? `<div class="sub">${fecha(c.fecha)}</div>` : ''}</td></tr>`).join('')}</table>
     </div>
-    <div class="tarjeta texto"><h3 style="margin-top:0">Condiciones</h3>${t.condiciones.map(p => `<p>${esc(p)}</p>`).join('')}
-      <h3>Confidencialidad</h3>${t.confidencialidad.map(p => `<p>${esc(p)}</p>`).join('')}
-      <p>${esc(t.cierre)}</p></div>
+    <div class="tarjeta texto">${t.secciones.map((x, i) => `<h3${i ? '' : ' style="margin-top:0"'}>${esc(x.t)}</h3><p>${esc(x.p)}</p>`).join('')}
+      <p><b>${esc(t.cierre)}</b></p></div>
 
     <div><div class="paso">Tu documento</div>
       <div class="opciones" id="tipoDoc">${D.documentos.map(x => `<button type="button" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
@@ -124,7 +123,7 @@ function pintar() {
       <div id="datosMetodo" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div>
       <div class="ayuda">Si cobras en bolívares, se usa la tasa Binance del día del pago.</div></div>
     <div><div class="paso">Cotización (si hiciste una)</div><input id="cot" type="file" accept="image/*,application/pdf"></div>
-    <label class="check"><input type="checkbox" id="ac1"> Acepto las condiciones de pago.</label>
+    <label class="check"><input type="checkbox" id="ac1"> Acepto las condiciones de este acuerdo.</label>
     <label class="check"><input type="checkbox" id="ac2"> Acepto el compromiso de confidencialidad hasta el cierre del festival.</label>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="confirmar">Confirmar acuerdo</button>`;

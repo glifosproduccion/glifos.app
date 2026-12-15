@@ -306,9 +306,9 @@ async function nuevoAcuerdo() {
     const a = Math.round(t * 50) / 100, b = Math.round(t * 25) / 100, c = Math.round((t - a - b) * 100) / 100;
     $('cuotas').innerHTML = `<div class="titulo">Cuotas</div>
       <div class="fila"><span>50% · al confirmar</span><b>${usd(a)} USD</b></div>
-      <div class="fila"><span>25% · a mitad del trabajo</span><b>${usd(b)} USD</b></div>
+      <div class="fila"><span>25% · a mitad del trabajo · fecha estimada</span><b>${usd(b)} USD</b></div>
       <input id="fecha2" type="date" value="${esc(window._f2 || '')}">
-      <div class="fila"><span>25% · al terminar</span><b>${usd(c)} USD</b></div>
+      <div class="fila"><span>25% · al terminar · fecha estimada</span><b>${usd(c)} USD</b></div>
       <input id="fecha3" type="date" value="${esc(window._f3 || '')}">`;
     $('fecha2').onchange = e => window._f2 = e.target.value;
     $('fecha3').onchange = e => window._f3 = e.target.value;
