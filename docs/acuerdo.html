@@ -80,7 +80,7 @@
 let D = {};
 const CLAVE = (new URLSearchParams(location.search).get('c') || '').replace(/[^a-f0-9]/gi, '');
 const APP = './';
-const API = 'https://script.google.com/macros/s/AKfycbymE7nJ0C-kB-pDCqgno38IdBhIZXfCGdGlUgQ4rrBh_V-m4jf6IKaxXlGbTfFCn_AzLA/exec';
+const API = 'https://script.google.com/macros/s/AKfycbwXq2AGfaR6cSk2uQzXr2ZDc0Ylkz51VTazsK7RvPVOedChPVRxhSkk3tOP1CBgmNnuBQ/exec';
 /** Llama al servidor (Apps Script) y devuelve una promesa. Si la sesión venció, vuelve a la entrada. */
 async function llamar(fn, args) {
   let r;

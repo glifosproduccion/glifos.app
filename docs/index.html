@@ -167,7 +167,7 @@ function guardarToken(t) {
   try { t ? localStorage.setItem('glifos_token', t) : localStorage.removeItem('glifos_token'); } catch (e) {}
 }
 
-const API = 'https://script.google.com/macros/s/AKfycbymE7nJ0C-kB-pDCqgno38IdBhIZXfCGdGlUgQ4rrBh_V-m4jf6IKaxXlGbTfFCn_AzLA/exec';
+const API = 'https://script.google.com/macros/s/AKfycbwXq2AGfaR6cSk2uQzXr2ZDc0Ylkz51VTazsK7RvPVOedChPVRxhSkk3tOP1CBgmNnuBQ/exec';
 /** Llama al servidor (Apps Script) y devuelve una promesa. Si la sesión venció, vuelve a la entrada. */
 async function llamar(fn, args) {
   let r;
