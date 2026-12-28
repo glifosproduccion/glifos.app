@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Glifos</title>
+<title>GLYFOS · producción</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
   :root { --tinta:#1A1714; --fondo:#F6F3EE; --borde:#E4DED5; --gris:#6B645C; --acento:#0F6E74; --acento2:#0A5257;
@@ -130,7 +130,7 @@
   /* Computadora */
   @media (min-width: 1000px) {
     nav { top:0; bottom:0; right:auto; width:220px; border-top:0; border-right:1px solid var(--borde); flex-direction:column; justify-content:flex-start; padding:20px 14px; }
-    nav::before { content:'Glifos'; font-family:"Space Grotesk",sans-serif; font-size:22px; font-weight:700; padding:0 8px 16px; }
+    nav::before { content:'GLYFOS'; font-family:"Space Grotesk",sans-serif; font-size:22px; font-weight:700; padding:0 8px 16px; }
     nav .dentro { display:flex; flex-direction:column; gap:4px; }
     nav button { height:40px; text-align:left; padding:0 12px; border-radius:8px; font-size:14px; }
     nav button.activo { background:var(--suave); color:var(--acento2); }
@@ -180,6 +180,46 @@
   @media (min-width: 1000px) {
     .inicioGrid { display:grid; grid-template-columns:1.25fr 1fr; gap:18px; align-items:start; }
     .inicioGrid > div { display:flex; flex-direction:column; gap:18px; }
+  }
+
+  /* Espacios Festival / Ejecutivo */
+  .gl { display:none; }
+  .cambio { color:var(--acento) !important; font-weight:700 !important; }
+  #navDentro[data-g="festival"] [data-grupo="ejecutivo"], #navDentro[data-g="ejecutivo"] [data-grupo="festival"] { display:none; }
+  /* Frentes del mapa */
+  .frentes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .frente { background:#fff; border:1px solid var(--borde); border-left:4px solid #B07A1E; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; cursor:pointer; text-align:left; font:inherit; color:inherit; }
+  .frente.conv { border-left-color:#6B4FA0; }
+  .zchips { display:flex; gap:6px; flex-wrap:wrap; }
+  .zchips button { height:32px; padding:0 12px; border-radius:16px; border:1px solid #D6CFC5; background:#fff; font:inherit; font-size:13px; cursor:pointer; }
+  .zchips button.activo { background:var(--tinta); color:#fff; border-color:var(--tinta); }
+  /* Ficha de tarea */
+  .tf .t.abrir { cursor:pointer; }
+  .tf .t.abrir:hover { color:var(--acento); text-decoration:underline; }
+  .datos { display:grid; grid-template-columns:110px 1fr; gap:8px 12px; font-size:14px; }
+  .datos dt { color:var(--gris); font-size:13px; } .datos dd { margin:0; font-weight:500; }
+  .com { display:flex; gap:10px; padding:10px 0; border-top:1px solid #EFEAE3; }
+  .av { width:32px; height:32px; border-radius:50%; background:var(--acento); color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none; }
+  .com .quien { font-size:13px; font-weight:700; } .com .hora { font-size:12px; color:var(--gris); font-weight:400; margin-left:6px; }
+  .com .txt { font-size:14px; line-height:1.45; margin-top:3px; white-space:pre-line; background:#fff; border:1px solid var(--borde); border-radius:10px; padding:8px 10px; }
+  .act { font-size:12px; color:var(--gris); padding:6px 0 6px 42px; border-top:1px solid #EFEAE3; }
+  /* Artistas */
+  .arts { display:flex; flex-direction:column; gap:10px; }
+  .art { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:12px; display:flex; gap:12px; align-items:center; cursor:pointer; text-align:left; font:inherit; color:inherit; width:100%; min-width:0; }
+  .art .foto { width:48px; height:48px; border-radius:12px; color:#fff; font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .b8 { display:flex; gap:3px; flex:1; } .b8 i { flex:1; height:6px; border-radius:3px; background:#E4DED5; } .b8 i.si { background:var(--acento); }
+  .chk { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-top:1px solid #EFEAE3; font-size:14px; align-items:center; }
+  .chk .v { color:var(--gris); text-align:right; font-size:13px; } .chk .v.si { color:var(--verde); font-weight:600; }
+  .mini { height:32px; padding:0 12px; border-radius:8px; border:0; background:var(--acento); color:#fff; font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .mini.linea { background:#fff; color:var(--acento2); border:1px solid var(--acento); }
+  @media (min-width: 1000px) {
+    .gl { display:block; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); padding:14px 12px 4px; }
+    .cambio { display:none !important; }
+    #navDentro[data-g] [data-grupo] { display:block; }
+    .frentes { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .arts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .artGrid { display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:20px; align-items:start; }
+    .fichaGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
   }
 </style>
 </head>
@@ -232,10 +272,10 @@ function pantallaEntrada(msg) {
     <div class="portada">
       <div class="marca">
         <div class="eyebrow">Plataforma de producción</div>
-        <h1>Glifos</h1>
+        <h1>GLYFOS</h1>
         <div class="lema">Caracas · 5 al 7 de marzo de 2027</div>
-        <div class="datos"><div><b>10</b><span>muros</span></div><div><b>5</b><span>zonas</span></div><div><b>3</b><span>días de festival</span></div></div>
-        <div class="franja">${[4,4,2,1,1,0,2,1,1,0].map(e => `<span class="e${e}"></span>`).join('')}</div>
+        <div class="datos"><div><b>9</b><span>muros</span></div><div><b>18</b><span>artistas</span></div><div><b>3</b><span>días de festival</span></div></div>
+        <div class="franja">${[4,4,2,1,1,0,2,1,1].map(e => `<span class="e${e}"></span>`).join('')}</div>
       </div>
       <div class="acceso">
         <div class="caja">
@@ -311,28 +351,41 @@ async function arrancar() {
   } catch (e) { app.innerHTML = `<div class="cargando">${esc(e.message)}</div>`; }
 }
 
+let ESPACIO = 'festival';
 function armarNav(resumen) {
-  const items = esDireccion()
-    ? [['inicio','Inicio'], ['festival','El festival'], ['tareas','Mis tareas'], ['pagos','Pagos', resumen && (resumen.porAprobar + resumen.porPagar)], ['acuerdos','Acuerdos'], ['artistas','Artistas']]
-    : YO.nivel === 'Director de área' ? [['inicio','Inicio'], ['festival','El festival'], ['tareas','Mis tareas'], ['solicitar','Pedir pago'], ['historial','Mis pagos']]
-    : [['inicio','Inicio'], ['tareas','Mis tareas'], ['historial','Mis pagos']];
-  if (!esDireccion() && VER_ARTISTAS) items.push(['artistas','Artistas']);
-  document.getElementById('navDentro').innerHTML = items.map(i =>
-    `<button data-v="${i[0]}">${i[1]}${i[2] ? `<span class="burbuja">${i[2]}</span>` : ''}</button>`).join('');
-  document.querySelectorAll('#navDentro button').forEach(b => b.onclick = () => ir(b.dataset.v));
+  const nPagos = resumen && (resumen.porAprobar + resumen.porPagar);
+  let grupos;
+  if (esDireccion()) grupos = [
+    ['festival', 'Festival', [['inicio','Inicio'], ['festival','El mapa'], ['tareas','Mis tareas'], ['artistas','Artistas']]],
+    ['ejecutivo', 'Ejecutivo', [['pagos','Pagos', nPagos], ['acuerdos','Acuerdos'], ['presupuesto','Presupuesto']]]];
+  else if (YO.nivel === 'Director de área') grupos = [
+    ['festival', 'Festival', [['inicio','Inicio'], ['festival','El mapa'], ['tareas','Mis tareas'], ['solicitar','Pedir pago'], ['artistas','Artistas'], ['historial','Mis pagos']]]];
+  else grupos = [['festival', 'Festival', [['inicio','Inicio'], ['tareas','Mis tareas']].concat(VER_ARTISTAS ? [['artistas','Artistas']] : []).concat([['historial','Mis pagos']])]];
+  const dos = grupos.length > 1;
+  document.getElementById('navDentro').innerHTML = grupos.map(g =>
+    (dos ? `<div class="gl" data-grupo="${g[0]}">${g[1]}</div>` : '') +
+    g[2].map(i => `<button data-v="${i[0]}" data-grupo="${g[0]}">${i[1]}${i[2] ? `<span class="burbuja">${i[2]}</span>` : ''}</button>`).join('') +
+    (dos ? `<button class="cambio" data-cambio="${g[0] === 'festival' ? 'ejecutivo' : 'festival'}" data-grupo="${g[0]}">${g[0] === 'festival' ? 'Ejecutivo →' : '← Festival'}</button>` : '')
+  ).join('');
+  const dentro = document.getElementById('navDentro');
+  dentro.dataset.g = ESPACIO;
+  dentro.querySelectorAll('button[data-v]').forEach(b => b.onclick = () => ir(b.dataset.v));
+  dentro.querySelectorAll('[data-cambio]').forEach(b => b.onclick = () => { ESPACIO = b.dataset.cambio; dentro.dataset.g = ESPACIO; ir(ESPACIO === 'ejecutivo' ? 'pagos' : 'inicio'); });
   document.getElementById('nav').classList.remove('oculto');
 }
 
 function marcarNav(v) {
   VISTA = v;
   const marca = esDireccion() && GRUPO_PAGOS.indexOf(v) >= 0 ? 'pagos' : v;
-  document.querySelectorAll('#navDentro button').forEach(b => b.classList.toggle('activo', b.dataset.v === marca));
+  document.querySelectorAll('#navDentro button[data-v]').forEach(b => b.classList.toggle('activo', b.dataset.v === marca));
+  const btn = document.querySelector(`#navDentro button[data-v="${marca}"]`);
+  if (btn && btn.dataset.grupo) { ESPACIO = btn.dataset.grupo; document.getElementById('navDentro').dataset.g = ESPACIO; }
   window.scrollTo(0, 0);
 }
 
 function ir(v) {
   ({ inicio: () => verInicio(), pagos: verAprobar, aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar,
-     historial: verHistorial, tareas: () => verMisTareas(), plan: () => verTareas(), artistas: verArtistas, festival: verFestival }[v])();
+     historial: verHistorial, tareas: () => verMisTareas(), plan: () => verTareas(), artistas: () => verArtistas(), festival: () => verFestival(), presupuesto: verPresupuesto }[v])();
 }
 
 function cabecera(titulo, sub) {
@@ -358,14 +411,16 @@ const caja = (titulo, n, body, gris) => `<div class="caja"><div class="cab"><spa
 const fechaLarga = () => new Date().toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
 
 /** Una tarea con sus botones. ops: { botones, asignar } */
+const TMAP = {};
 function filaT(t, ops) {
   ops = ops || {};
+  TMAP[t.id] = t;
   const [c, rojo] = cuando(t);
   const resp = OPT && t.responsable ? ((OPT.personas.find(p => p.correo === t.responsable) || {}).nombre || t.responsable) : (t.responsable || '');
   const sub = [t.donde || t.zona, ops.verResp ? (resp || 'sin responsable') : '', t.estado === 'Bloqueada' && t.motivo ? 'Bloqueada: ' + t.motivo : (t.estado === 'En curso' ? 'En curso' : '')].filter(Boolean).join(' · ');
   const sel = ops.asignar && OPT ? `<select data-resp="${esc(t.id)}"><option value="">Sin responsable</option>${OPT.personas.map(p => `<option value="${esc(p.correo)}" ${p.correo === t.responsable ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>` : '';
   return `<div class="tf" data-t="${esc(t.id)}">
-    <div class="fila"><span class="t">${esc(t.tarea)}</span><span class="f ${rojo ? 'roja' : ''}">${c}</span></div>
+    <div class="fila"><span class="t abrir" data-abrir="${esc(t.id)}">${esc(t.tarea)}</span><span class="f ${rojo ? 'roja' : ''}">${c}</span></div>
     <div class="d">${esc(sub)}</div>
     ${ops.botones !== false ? `<div class="acc">
       <button data-e="En curso" class="${t.estado === 'En curso' ? 'on' : ''}">En curso</button>
@@ -375,7 +430,9 @@ function filaT(t, ops) {
 }
 
 /** Conecta los botones de estado y de responsable dentro de un contenedor; al terminar llama a despues(). */
+function actividad(id, texto) { srv('comentarTarea', TOKEN, id, { tipo: 'Actividad', texto: texto }).catch(() => {}); }
 function conectarTareas(cont, despues) {
+  cont.querySelectorAll('[data-abrir]').forEach(x => x.onclick = () => verFichaTarea(x.dataset.abrir, despues));
   cont.querySelectorAll('.tf').forEach(el => {
     const id = el.dataset.t;
     el.querySelectorAll('[data-e]').forEach(b => b.onclick = async () => {
@@ -388,15 +445,15 @@ function conectarTareas(cont, despues) {
           const motivo = box.querySelector('input').value.trim();
           if (!motivo) return box.querySelector('input').focus();
           box.querySelector('button').disabled = true;
-          try { await srv('actualizarTarea', TOKEN, id, { estado, motivo }); despues(); } catch (e) { alertaEn(el, e.message); }
+          try { await srv('actualizarTarea', TOKEN, id, { estado, motivo }); actividad(id, 'marcó la tarea como Bloqueada: ' + motivo); despues(); } catch (e) { alertaEn(el, e.message); }
         };
         return;
       }
       el.style.opacity = .5;
-      try { await srv('actualizarTarea', TOKEN, id, { estado }); despues(); } catch (e) { el.style.opacity = 1; alertaEn(el, e.message); }
+      try { await srv('actualizarTarea', TOKEN, id, { estado }); actividad(id, 'marcó la tarea como ' + estado); despues(); } catch (e) { el.style.opacity = 1; alertaEn(el, e.message); }
     });
     const s = el.querySelector('[data-resp]');
-    if (s) s.onchange = async () => { s.disabled = true; try { await srv('actualizarTarea', TOKEN, id, { responsable: s.value }); despues(); } catch (e) { s.disabled = false; alertaEn(el, e.message); } };
+    if (s) s.onchange = async () => { s.disabled = true; try { await srv('actualizarTarea', TOKEN, id, { responsable: s.value }); actividad(id, s.value ? 'asignó la tarea a ' + s.options[s.selectedIndex].text : 'dejó la tarea sin responsable'); despues(); } catch (e) { s.disabled = false; alertaEn(el, e.message); } };
   });
 }
 function alertaEn(el, msg) { el.insertAdjacentHTML('beforeend', `<div class="alerta" style="margin-top:6px">${esc(msg)}</div>`); }
@@ -424,7 +481,7 @@ async function verInicio() {
     izq = caja('Necesita tu decisión', nDec, decide.join('') || vacio('Nada pendiente de tu decisión.'))
         + caja('Atrasado', r.atrasadas.length, r.atrasadas.slice(0, 6).map(t => filaT(t, { botones: false, verResp: true })).join('') || vacio('Nada atrasado.'));
     const R = RESUMEN || {}, pres = Number(R.presupuesto) || 0, pag = Number(R.pagado) || 0, com = Number(R.comprometido) || 0, porPagar = Math.max(0, com - pag);
-    der = `<div class="caja" style="padding-bottom:14px;gap:10px"><div class="cab"><span>El festival</span><button class="enlace" data-ir="festival" style="padding:0">Ver muros →</button></div>
+    der = `<div class="caja" style="padding-bottom:14px;gap:10px"><div class="cab"><span>El mapa</span><button class="enlace" data-ir="festival" style="padding:0">Ver el mapa →</button></div>
         <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;letter-spacing:-.01em">${r.muros.listos} de ${r.muros.total} muros listos para pintar</div>
         <div class="barra10">${Array.from({ length: r.muros.total }, (_, i) => `<i class="${i < r.muros.listos ? 'si' : ''}"></i>`).join('')}</div>
         <div class="d" style="font-size:12px;color:var(--gris)">Faltan ${dias} días · fachadas desde el 22 feb, calle desde el 1 mar</div></div>
@@ -633,7 +690,7 @@ function formTarea(t, todas) {
 }
 
 /* ───────── Perfiles de artista ───────── */
-async function verArtistas() {
+async function verArtistasViejo() {
   marcarNav('artistas');
   app.innerHTML = cabecera('Artistas') + '<main><div class="cargando">Cargando…</div></main>';
   conectarSalir();
@@ -777,6 +834,8 @@ async function verSolicitar(mensaje) {
   app.innerHTML = cabecera('Pedir pago', YO.nombre + (YO.area ? ' · ' + YO.area : '')) + '<main><div class="cargando">Cargando…</div></main>';
   conectarSalir();
   if (!OPC) OPC = await srv('opcionesSolicitud', TOKEN);
+  let tareasRel = [];
+  try { const r0 = await srv('inicioDatos', TOKEN); tareasRel = [...new Set((r0.area || r0.mias || []).map(t => t.tarea))]; } catch (e) {}
   PARTIDAS = OPC.partidas;
   const cats = [...new Set(PARTIDAS.map(p => p.categoria).filter(Boolean))].sort();
   const ayudaTipo = {
@@ -793,20 +852,26 @@ async function verSolicitar(mensaje) {
     <div id="bloqueZona" class="oculto"><div class="paso">Zona</div><div class="opciones" id="zona"></div></div>
     <div id="bloqueItem" class="oculto"><div class="paso">3 · Ítem</div><select id="item"></select>
       <div class="ayuda" id="libre"></div></div>
-    <div><div class="paso">4 · A quién se le paga</div><input id="prov" placeholder="Nombre de la persona o empresa"></div>
-    <div><div class="paso">5 · Método de pago</div>${botones('metodo', OPC.metodos)}
+    <div><div class="paso">4 · Tarea relacionada <span style="color:var(--gris);font-weight:500;text-transform:none;letter-spacing:0">(opcional)</span></div>
+      <input id="trel" list="listaTareas" placeholder="Elige una tarea o escríbela">
+      <datalist id="listaTareas">${tareasRel.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+      <div class="ayuda">Si no está en la lista, se guarda tal cual la escribas.</div></div>
+    <div><div class="paso">5 · A quién se le paga</div><input id="prov" placeholder="Nombre de la persona o empresa y RIF"></div>
+    <div><div class="paso">6 · Monto</div>
+      <div style="display:flex;gap:8px"><input id="montoV" type="number" inputmode="decimal" min="0" step="0.01" style="flex:1">
+        <div class="opciones" id="moneda" style="flex-wrap:nowrap"><button type="button" data-v="USD" class="activo">USD</button><button type="button" data-v="Bs">Bs</button></div></div>
+      <div id="cajaUsd" class="oculto" style="margin-top:8px"><label for="monto">Equivale en USD (para el presupuesto)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
+    <div><div class="paso">Se necesita para</div><input id="nec" type="date"></div>
+    <div><div class="paso">7 · Cómo cobra el proveedor</div>${botones('metodo', OPC.metodos)}
+      <div id="cajaTasa" class="oculto" style="margin-top:10px"><label>Tasa que usa</label><div class="opciones" id="tasa"><button type="button" data-v="BCV">BCV</button><button type="button" data-v="Binance">Binance</button><button type="button" data-v="Por confirmar">Por confirmar</button></div></div>
       <div id="datosMetodo" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div></div>
-    <div class="dos">
-      <div><div class="paso">6 · Monto (USD)</div><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
-      <div><div class="paso">Pagar antes del</div><input id="nec" type="date"></div>
-    </div>
-    <div><div class="paso">7 · Detalle</div><textarea id="desc" placeholder="Qué se compra y para qué"></textarea></div>
-    <div><div class="paso">8 · Factura o cotización</div><input id="fact" type="file" accept="image/*,application/pdf">
+    <div><div class="paso">8 · Detalle</div><textarea id="desc" placeholder="Qué se compra y para qué"></textarea></div>
+    <div><div class="paso">9 · Factura o cotización</div><input id="fact" type="file" accept="image/*,application/pdf">
       <div class="ayuda" id="ayudaFact">Obligatoria en compras y reembolsos.</div></div>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="enviar">Enviar a Dirección</button>`;
 
-  const estado = { tipo: '', zona: '', metodo: '' };
+  const estado = { tipo: '', zona: '', metodo: '', moneda: 'USD', tasa: '' };
   const $ = id => document.getElementById(id);
   const elegir = (id, clave, alCambiar) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
     estado[clave] = b.dataset.v;
@@ -850,7 +915,10 @@ async function verSolicitar(mensaje) {
     'Bolívares': [['banco', 'Banco'], ['cedula', 'Cédula'], ['cuenta', 'Teléfono (pago móvil) o número de cuenta']],
     'USDT': [['binance', 'Binance ID o correo de Binance']]
   };
+  elegir('moneda', 'moneda', () => { $('cajaUsd').classList.toggle('oculto', estado.moneda !== 'Bs'); });
+  elegir('tasa', 'tasa');
   elegir('metodo', 'metodo', () => {
+    $('cajaTasa').classList.toggle('oculto', estado.metodo !== 'Bolívares');
     const campos = camposMetodo[estado.metodo] || [];
     $('datosMetodo').innerHTML = campos.length
       ? campos.map(c => `<div><label for="dp_${c[0]}">${esc(c[1])}</label><input id="dp_${c[0]}" data-et="${esc(c[1])}"></div>`).join('')
@@ -861,14 +929,18 @@ async function verSolicitar(mensaje) {
     const err = $('err'); err.classList.add('oculto');
     const vacios = [...$('datosMetodo').querySelectorAll('input')].filter(i => !i.value.trim());
     if (vacios.length) { err.textContent = 'Completa: ' + vacios.map(i => i.dataset.et).join(', ') + '.'; err.classList.remove('oculto'); return; }
-    const datosPago = [...$('datosMetodo').querySelectorAll('input')].map(i => i.dataset.et + ': ' + i.value.trim()).join(' · ');
+    if (estado.moneda === 'Bs' && !(Number($('monto').value) > 0)) { err.textContent = 'Escribe cuánto equivale en USD.'; err.classList.remove('oculto'); return; }
+    const montoUsd = estado.moneda === 'Bs' ? $('monto').value : $('montoV').value;
+    const datosPago = [estado.moneda === 'Bs' ? 'Monto en Bs: ' + $('montoV').value : '', estado.metodo === 'Bolívares' && estado.tasa ? 'Tasa: ' + estado.tasa : '']
+      .concat([...$('datosMetodo').querySelectorAll('input')].map(i => i.dataset.et + ': ' + i.value.trim())).filter(Boolean).join(' · ');
+    const detalle = ($('trel').value.trim() ? 'Tarea: ' + $('trel').value.trim() + ' · ' : '') + $('desc').value;
     this.disabled = true; this.textContent = 'Enviando…';
     try {
       const archivo = await leerArchivo($('fact'));
       await srv('crearSolicitud', TOKEN, {
         tipo: estado.tipo, partida: $('item').value, proveedor: $('prov').value,
         metodo: estado.metodo, datosPago: datosPago,
-        monto: $('monto').value, necesario: $('nec').value, descripcion: $('desc').value }, archivo);
+        monto: montoUsd, necesario: $('nec').value, descripcion: detalle }, archivo);
       OPC = null;
       verSolicitar('Solicitud enviada. Te avisamos por correo cuando Dirección la revise.');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar a Dirección'; }
@@ -1036,43 +1108,54 @@ function tarjetaMuro(m) {
     ${barraM('Lugar', cuenta(m, 'lugar'), 'var(--acento)')}${barraM('Artista', cuenta(m, 'artistas'), '#E86A5C')}
     ${m.frena ? `<div class="frena">● Frena: ${esc(m.frena)}</div>` : ''}</button>`;
 }
+const esPared = m => m.tipo === 'Fachada' || m.tipo === 'Calle';
+let ZONA_MAPA = 'Todas';
+function tarjetaFrente(m) {
+  const c = { total: m.tareas.length, listas: m.tareas.filter(t => t.estado === 'Lista').length };
+  const bloq = m.tareas.filter(t => t.estado === 'Bloqueada').length;
+  const conv = m.tipo === 'Conversatorio';
+  return `<button class="frente ${conv ? 'conv' : ''}" data-m="${esc(m.id)}">
+    ${conv ? '<div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#6B4FA0;font-weight:700">Cierre del festival · domingo 7 de marzo</div>' : ''}
+    <div class="titulo">${esc(m.artista)}</div>
+    ${m.lugar || m.notas ? `<div class="sub" style="font-size:12px">${esc(conv ? (m.lugar || '') : (m.notas || ''))}</div>` : ''}
+    <div class="barra"><i><b style="display:block;height:100%;border-radius:3px;width:${c.total ? Math.round(c.listas / c.total * 100) : 0}%;background:${conv ? '#6B4FA0' : '#B07A1E'}"></b></i><span style="font-size:11px">${c.total ? c.listas + ' de ' + c.total + ' tareas' : 'Sin tareas'}</span></div>
+    ${bloq ? `<div class="frena">● ${bloq} bloqueada${bloq > 1 ? 's' : ''}</div>` : ''}</button>`;
+}
 async function verFestival() {
   marcarNav('festival');
-  app.innerHTML = cabecera('El festival', 'Muros · 5 al 7 de marzo de 2027') + '<main><div class="cargando">Cargando…</div></main>';
+  app.innerHTML = cabecera('El mapa', 'GLYFOS · 5 al 7 de marzo de 2027') + '<main><div class="cargando">Cargando…</div></main>';
   conectarSalir();
   let d;
   try { [d] = await Promise.all([srv('listarMuros', TOKEN), cargarOPT()]); MURO_DATOS = d; }
   catch (e) { app.querySelector('main').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
   MUROS = d.muros;
   const main = app.querySelector('main');
-  if (!MUROS.length) { main.innerHTML = '<div class="tarjeta"><b>Todavía no hay muros.</b><div class="sub">Agrégalos en la pestaña Muros de la hoja.</div></div>'; return; }
-  const listos = MUROS.filter(m => m.etapa >= 2).length;
-  const sum = c => MUROS.reduce((a, m) => { const x = cuenta(m, c); a.l += x.listas; a.t += x.total; return a; }, { l: 0, t: 0 });
-  const L = sum('lugar'), A = sum('artistas');
+  const paredes = MUROS.filter(esPared), frentes = MUROS.filter(m => !esPared(m));
+  if (!paredes.length) { main.innerHTML = '<div class="tarjeta"><b>Todavía no hay muros.</b><div class="sub">Agrégalos en la pestaña Muros de la hoja.</div></div>'; return; }
+  const listos = paredes.filter(m => m.etapa >= 2).length;
   const dias = Math.max(0, Math.ceil((new Date('2027-02-22T00:00:00-04:00') - new Date()) / 864e5));
-  const avance = (t, x, c, d) => `<div class="tarjeta" style="gap:6px"><h2>${t}</h2>
-    ${x.t ? `<div><span class="monto" style="font-size:22px;color:${c}">${x.l}</span> <span class="sub">de ${x.t} tareas listas</span></div>
-    <div style="height:8px;background:#ECE8E2;border-radius:4px;overflow:hidden"><div style="width:${Math.round(x.l / x.t * 100)}%;height:100%;background:${c}"></div></div>`
-    : '<div class="sub">Todavía no hay tareas ligadas a los muros.</div>'}
-    <div class="sub" style="font-size:12px;line-height:1.4">${d}</div></div>`;
-  const tipos = ['Fachada', 'Calle'];
+  const zonas = ['Todas'].concat((d.zonas || []).filter(z => /^Zona/.test(z))).concat(['Por definir']);
+  const enZona = m => ZONA_MAPA === 'Todas' || (ZONA_MAPA === 'Por definir' ? !m.zona || m.zona === 'General' : m.zona === ZONA_MAPA);
+  const vis = paredes.filter(enZona);
+  const sec = (t, sub, ms) => ms.length ? `<div><h2>${t}</h2>${sub ? `<div class="sub" style="font-size:12px;margin-top:2px">${sub}</div>` : ''}</div><div class="muros">${ms.map(tarjetaMuro).join('')}</div>` : '';
+  const conv = frentes.filter(m => m.tipo === 'Conversatorio'), ops = frentes.filter(m => m.tipo !== 'Conversatorio');
   main.innerHTML = `
-    <div class="tres hito">
-      <div class="oscura" style="padding:16px 18px;gap:8px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Empiezan las fachadas · 22 feb · faltan ${dias} días</div>
-        <div class="monto" style="font-size:18px">${listos} de ${MUROS.length} muros listos para pintar</div>
-        <div style="display:flex;gap:4px">${MUROS.map(m => `<i style="flex:1;height:8px;border-radius:4px;background:${m.etapa >= 2 ? '#7FC8C8' : '#3A352F'}"></i>`).join('')}</div>
-        <div class="sub" style="font-size:12px">Según la columna Etapa de la pestaña Muros.</div></div>
-      ${avance('Lugar', L, 'var(--acento)', 'Permisos, bocetos, equipos de altura y materiales.')}
-      ${avance('Artistas', A, '#C24A3C', 'Acuerdos, fichas técnicas, vuelos, hotel, traslados y viáticos.')}
-    </div>
-    ${tipos.map(t => { const ms = MUROS.filter(m => m.tipo === t); return ms.length ? `<h2>${t === 'Fachada' ? 'Fachadas' : 'Murales de calle'}</h2><div class="muros">${ms.map(tarjetaMuro).join('')}</div>` : ''; }).join('')}
-    ${MUROS.some(m => tipos.indexOf(m.tipo) < 0) ? `<h2>Otros</h2><div class="muros">${MUROS.filter(m => tipos.indexOf(m.tipo) < 0).map(tarjetaMuro).join('')}</div>` : ''}`;
+    <div class="oscura" style="padding:16px 18px;gap:8px"><div class="sub" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em">Objetivo · empiezan las fachadas el 22 feb · faltan ${dias} días</div>
+      <div class="monto" style="font-size:20px">${listos} de ${paredes.length} muros listos para pintar</div>
+      <div style="display:flex;gap:4px">${paredes.map(m => `<i style="flex:1;height:8px;border-radius:4px;background:${m.etapa >= 2 ? '#7FC8C8' : '#3A352F'}"></i>`).join('')}</div></div>
+    <div class="zchips">${zonas.map(z => `<button data-z="${esc(z)}" class="${z === ZONA_MAPA ? 'activo' : ''}">${esc(z)}</button>`).join('')}</div>
+    ${sec('Fachadas', '', vis.filter(m => m.tipo === 'Fachada'))}
+    ${sec('Murales de calle', 'Paredes compartidas por varios artistas nacionales', vis.filter(m => m.tipo === 'Calle'))}
+    ${!vis.length ? '<div class="sub">No hay muros en esta zona.</div>' : ''}
+    ${conv.length ? `<h2>Cierre</h2><div class="frentes">${conv.map(tarjetaFrente).join('')}</div>` : ''}
+    ${ops.length ? `<h2>Operación general</h2><div class="frentes">${ops.map(tarjetaFrente).join('')}</div>` : ''}`;
   main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => verMuro(b.dataset.m));
+  main.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { ZONA_MAPA = b.dataset.z; verFestival(); });
 }
 let MURO_DATOS = null;
 async function cargarMuros() { MURO_DATOS = await srv('listarMuros', TOKEN); MUROS = MURO_DATOS.muros; }
 async function abrirMuro(id) {
-  app.innerHTML = cabecera('El festival') + '<main><div class="cargando">Cargando…</div></main>'; conectarSalir();
+  app.innerHTML = cabecera('El mapa') + '<main><div class="cargando">Cargando…</div></main>'; conectarSalir();
   try { await Promise.all([cargarMuros(), cargarOPT()]); verMuro(id); } catch (e) { app.querySelector('main').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
 }
 function listaMuro(m, camino) {
@@ -1083,10 +1166,11 @@ function listaMuro(m, camino) {
 function verMuro(id) {
   const m = MUROS.find(x => x.id === id);
   if (!m) return verFestival();
+  if (!esPared(m)) return verFrente(m);
   const cl = cuenta(m, 'lugar'), ca = cuenta(m, 'artistas');
   const puede = organiza();
   app.innerHTML = cabecera(m.artista || m.id, (m.tipo === 'Calle' ? 'Mural de calle' : m.tipo || 'Muro') + ' · ' + (m.zona || 'zona por definir')) + `<main>
-    <button class="enlace" id="volver">← El festival</button>
+    <button class="enlace" id="volver">← El mapa</button>
     <div class="muroTop">
       <div class="tarjeta dib" style="padding:10px">${dibMuro(m.etapa, m.tipo).replace('<svg ', '<svg style="width:100%;height:auto" ')}</div>
       <div style="flex:1;display:flex;flex-direction:column;gap:10px">
@@ -1104,7 +1188,7 @@ function verMuro(id) {
     </div>
   </main>`;
   conectarSalir();
-  document.getElementById('volver').onclick = verFestival;
+  document.getElementById('volver').onclick = () => verFestival();
   const recargar = async () => { await cargarMuros(); verMuro(id); };
   conectarTareas(app.querySelector('.muroCols'), recargar);
   const caja2 = document.getElementById('formMuro');
@@ -1147,6 +1231,242 @@ function verMuro(id) {
     };
   }
   window.scrollTo(0, 0);
+}
+
+/* ───────── Frentes del mapa: conversatorio y operación general ───────── */
+function verFrente(m) {
+  const puede = organiza();
+  const conv = m.tipo === 'Conversatorio';
+  const c = { total: m.tareas.length, listas: m.tareas.filter(t => t.estado === 'Lista').length };
+  const ts = m.tareas.map(t => Object.assign({ donde: t.area }, t, { responsable: (t.responsable || '').toLowerCase() }));
+  app.innerHTML = cabecera(m.artista || m.id, conv ? 'Cierre del festival · domingo 7 de marzo' : 'Operación general') + `<main>
+    <button class="enlace" id="volver">← El mapa</button>
+    ${m.notas || m.lugar ? `<div class="sub">${esc([conv ? m.lugar : '', m.notas].filter(Boolean).join(' · '))}</div>` : ''}
+    ${puede ? `<div><button class="boton" id="nuevaT" style="height:42px;font-size:14px;width:auto;padding:0 18px">+ Agregar tarea</button></div><div id="formMuro"></div>` : ''}
+    <div class="tarjeta camino" style="border-top-color:${conv ? '#6B4FA0' : '#B07A1E'}"><div class="fila"><h2>Tareas</h2><b style="font-size:13px">${c.listas} de ${c.total}</b></div>
+      ${ts.length ? ts.map(t => filaT(t, { asignar: puede, verResp: true })).join('') : '<div class="tf"><div class="d">Sin tareas todavía.</div></div>'}</div>
+  </main>`;
+  conectarSalir();
+  document.getElementById('volver').onclick = () => verFestival();
+  const recargar = async () => { await cargarMuros(); verMuro(m.id); };
+  conectarTareas(app.querySelector('main'), recargar);
+  if (!puede) return;
+  document.getElementById('nuevaT').onclick = () => {
+    const caja2 = document.getElementById('formMuro');
+    caja2.innerHTML = `<div class="tarjeta" style="gap:8px">
+      <div class="paso">Tarea</div><textarea id="nt" style="height:60px" placeholder="Qué hay que hacer"></textarea>
+      <div class="dos"><div><div class="paso">Área</div><select id="na">${(OPT ? OPT.areas : ['Producción']).map(a => `<option ${a === 'Producción' ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
+        <div><div class="paso">Fecha límite</div><input id="nf" type="date"></div></div>
+      <div class="paso">Responsable</div><select id="nr"><option value="">Sin responsable</option>${(OPT ? OPT.personas : []).map(p => `<option value="${esc(p.correo)}">${esc(p.nombre)}</option>`).join('')}</select>
+      <p class="alerta oculto" id="ne"></p>
+      <div class="dos"><button class="boton linea" id="ncan" style="height:42px;font-size:14px">Cancelar</button><button class="boton" id="nok" style="height:42px;font-size:14px">Crear tarea</button></div></div>`;
+    const $ = x => document.getElementById(x);
+    $('ncan').onclick = () => caja2.innerHTML = '';
+    $('nok').onclick = async function () {
+      this.disabled = true;
+      try { await srv('crearTareaMuro', TOKEN, { muro: m.id, camino: $('na').value === 'Artistas' ? 'artistas' : 'lugar', tarea: $('nt').value, fecha: $('nf').value, area: $('na').value, responsable: $('nr').value }); recargar(); }
+      catch (e) { $('ne').textContent = e.message; $('ne').classList.remove('oculto'); this.disabled = false; }
+    };
+    $('nt').focus();
+  };
+}
+
+/* ───────── Ficha de una tarea con comentarios y actividad ───────── */
+const iniciales = n => String(n || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
+const horaCorta = f => { const [d, h] = String(f).split(' '); return (d ? fmtCorta(d) : '') + (h ? ' · ' + h : ''); };
+async function verFichaTarea(id, volver) {
+  const t = TMAP[id];
+  if (!t) return;
+  const resp = OPT && t.responsable ? ((OPT.personas.find(p => p.correo === t.responsable) || {}).nombre || t.responsable) : (t.responsable || 'Sin responsable');
+  const [c, rojo] = cuando(t);
+  app.innerHTML = cabecera(t.tarea, t.donde || t.zona || '') + `<main>
+    <button class="enlace" id="volver">← Volver</button>
+    <div class="fichaGrid">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="tarjeta">
+          <dl class="datos">
+            <dt>Estado</dt><dd><span class="chip ${esc((t.estado || 'Pendiente').replace(' ', ''))}">${esc(t.estado || 'Pendiente')}</span></dd>
+            ${t.estado === 'Bloqueada' && t.motivo ? `<dt>Lo que la frena</dt><dd>${esc(t.motivo)}</dd>` : ''}
+            <dt>Dónde</dt><dd>${esc(t.donde || t.zona || '—')}</dd>
+            <dt>Área</dt><dd>${esc(t.area || '—')}</dd>
+            <dt>Responsable</dt><dd>${esc(resp)}</dd>
+            <dt>Fecha límite</dt><dd class="${rojo ? 'atraso' : ''}">${t.fecha ? esc(fmtCorta(t.fecha)) + (rojo ? ' · ' + esc(c) : '') : 'Sin fecha'}</dd>
+          </dl>
+          <div id="botonesT">${filaT(t, { asignar: organiza(), verResp: false }).replace('class="tf"', 'class="tf" style="border-top:0;padding-top:0"')}</div>
+        </div>
+      </div>
+      <div class="tarjeta" style="gap:4px">
+        <div class="fila"><h2>Comentarios y actividad</h2><button class="enlace" id="verAct" style="padding:0;font-size:13px">Ocultar actividad</button></div>
+        <div style="display:flex;gap:10px;padding:8px 0">
+          <span class="av">${esc(iniciales(YO.nombre))}</span>
+          <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+            <textarea id="txtCom" style="height:64px;font-size:14px" placeholder="Escribe un comentario…"></textarea>
+            <div style="display:flex;gap:8px;align-items:center"><input id="adj" type="file" style="flex:1;font-size:12px;padding:6px">
+              <button class="mini" id="envCom" style="height:36px">Comentar</button></div>
+            <p class="alerta oculto" id="errCom" style="margin:0"></p>
+          </div>
+        </div>
+        <div id="hilo"><div class="cargando" style="padding:12px">Cargando…</div></div>
+      </div>
+    </div></main>`;
+  conectarSalir();
+  const atras = () => (volver || (() => verMisTareas()))();
+  document.getElementById('volver').onclick = atras;
+  const bt = document.getElementById('botonesT');
+  bt.querySelectorAll('[data-abrir]').forEach(x => x.removeAttribute('data-abrir'));
+  bt.querySelector('.fila').remove();
+  bt.querySelector('.d').remove();
+  conectarTareas(bt, atras);
+  let verActividad = true, lista = [];
+  const pintar = () => {
+    const l = lista.filter(x => verActividad || x.tipo !== 'Actividad').slice().reverse();
+    document.getElementById('hilo').innerHTML = l.length ? l.map(x => x.tipo === 'Actividad'
+      ? `<div class="act"><b>${esc(x.nombre)}</b> ${esc(x.texto)} · ${esc(horaCorta(x.fecha))}</div>`
+      : `<div class="com"><span class="av" style="background:#3D3832">${esc(iniciales(x.nombre))}</span><div style="flex:1;min-width:0">
+          <div class="quien">${esc(x.nombre)}<span class="hora">${esc(horaCorta(x.fecha))}</span></div>
+          ${x.texto ? `<div class="txt">${esc(x.texto)}</div>` : ''}
+          ${x.adjunto ? `<div style="margin-top:4px;font-size:13px"><a href="${esc(x.adjunto)}" target="_blank">📎 Ver archivo adjunto</a></div>` : ''}</div></div>`).join('')
+      : '<div class="sub" style="padding:10px 0">Todavía no hay comentarios. Lo que escribas aquí lo ve el equipo que lleva esta tarea.</div>';
+  };
+  const cargar = async () => {
+    try { lista = await srv('comentariosTarea', TOKEN, id); pintar(); }
+    catch (e) { document.getElementById('hilo').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+  };
+  document.getElementById('verAct').onclick = function () { verActividad = !verActividad; this.textContent = verActividad ? 'Ocultar actividad' : 'Mostrar actividad'; pintar(); };
+  document.getElementById('envCom').onclick = async function () {
+    const err = document.getElementById('errCom'); err.classList.add('oculto');
+    this.disabled = true; this.textContent = 'Enviando…';
+    try {
+      const archivo = await leerArchivo(document.getElementById('adj'));
+      await srv('comentarTarea', TOKEN, id, { texto: document.getElementById('txtCom').value }, archivo);
+      document.getElementById('txtCom').value = ''; document.getElementById('adj').value = '';
+      await cargar();
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); }
+    this.disabled = false; this.textContent = 'Comentar';
+  };
+  cargar();
+}
+
+/* ───────── Artistas (pestaña Artistas + formulario de perfil + tareas del muro) ───────── */
+let ART = null, ART_FILTRO = 'Todos';
+const COLORES_ART = ['#0F6E74', '#C24A3C', '#6B4FA0', '#B07A1E', '#3D3832'];
+function checksArtista(a) {
+  const p = a.perfil || {};
+  const muro = (MUROS || []).find(m => m.id === a.muro);
+  const tarea = cod => muro && muro.tareas.find(t => t.codigo === cod);
+  const estadoT = cod => { const t = tarea(cod); return !t ? ['Por definir', false] : t.estado === 'Lista' ? ['Lista', true] : ['Tarea · ' + (t.fecha ? 'vence ' + fmtCorta(t.fecha) : 'sin fecha'), false]; };
+  const prensa = [
+    ['Bio corta', p.bioCorta ? ['Lista', true] : ['Falta', false]],
+    ['Foto en alta', p.fotos ? [p.fotos + (p.fotos === 1 ? ' archivo' : ' archivos'), true] : ['Falta', false]],
+    ['Redes', p.redes ? [p.redes, true] : ['Falta', false]],
+    ['Autorización de uso de imagen', p.autorizacion ? ['Lista', true] : ['Falta', false]],
+    ['Frase sobre la obra', ['Falta', false]],
+    ['Boceto aprobado', estadoT('MA03')],
+    ['Ficha técnica', estadoT('MA04')],
+    ['Carta de invitación', a.carta === 'Pendiente' ? ['Pendiente', false] : [a.carta, true]]
+  ];
+  const viaje = [
+    ['Origen', [a.origen + (p.ciudad ? ' · ' + p.ciudad : ''), a.origen !== 'Por definir']],
+    ['Llegada y salida', estadoT('MA01')], ['Vuelo o pasaje', estadoT('MA05')], ['Hospedaje', estadoT('MA06')], ['Traslados', estadoT('MA07')]
+  ];
+  return { prensa, viaje, n: prensa.filter(x => x[1][1]).length, muro };
+}
+async function verArtistas(sel) {
+  marcarNav('artistas');
+  app.innerHTML = cabecera('Artistas') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  try { [ART] = await Promise.all([srv('listarArtistas', TOKEN), cargarMuros()]); }
+  catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  pintarArtistas(sel);
+}
+function pintarArtistas(sel) {
+  const main = app.querySelector('main');
+  const todos = ART.artistas.map((a, i) => Object.assign(a, { i: i, ch: checksArtista(a) }));
+  const fach = todos.filter(a => a.tipo === 'Fachada'), calle = todos.filter(a => a.tipo !== 'Fachada'), inc = todos.filter(a => a.ch.n < 8);
+  const lista = ART_FILTRO === 'Fachadas' ? fach : ART_FILTRO === 'Calle' ? calle : ART_FILTRO === 'Perfil incompleto' ? inc : todos;
+  const tarj = a => `<button class="art" data-a="${a.i}" style="${sel === a.id ? 'outline:2px solid var(--acento)' : ''}">
+      <span class="foto" style="background:${COLORES_ART[a.i % 5]}">${esc(iniciales(a.nombre))}</span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+        <div class="fila" style="gap:6px"><span style="font-size:15px;font-weight:700">${esc(a.nombre)}</span><span class="sub" style="font-size:11px">${esc(a.tipo === 'Fachada' ? 'Fachada' : 'Calle')}</span></div>
+        <div class="sub" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.ch.muro && a.tipo === 'Fachada' ? (a.ch.muro.lugar || 'Lugar por definir') : 'Muro compartido')} · ${esc(a.origen === 'Por definir' ? 'origen por definir' : a.origen.toLowerCase())}</div>
+        <div style="display:flex;align-items:center;gap:8px"><div class="b8">${Array.from({ length: 8 }, (_, k) => `<i class="${k < a.ch.n ? 'si' : ''}"></i>`).join('')}</div><span class="sub" style="font-size:11px;white-space:nowrap">Perfil ${a.ch.n} de 8</span></div>
+      </div></button>`;
+  const filtros = [['Todos', todos.length], ['Fachadas', fach.length], ['Calle', calle.length], ['Perfil incompleto', inc.length]];
+  const elegido = sel ? todos.find(a => a.id === sel) : null;
+  main.innerHTML = `
+    <div class="sub">${todos.length} artistas · ${fach.length} en fachadas y ${calle.length} en murales de calle compartidos</div>
+    <div class="fila" style="flex-wrap:wrap;align-items:center">
+      <div class="zchips">${filtros.map(f => `<button data-f="${f[0]}" class="${f[0] === ART_FILTRO ? 'activo' : ''}">${f[0]} · ${f[1]}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px">${ART.formulario ? '<button class="mini linea" id="copiarForm">Copiar enlace del formulario</button>' : ''}
+        ${ART.puedeExportar ? '<button class="mini" id="expTodas">Exportar todas las cartas</button>' : ''}</div></div>
+    <div id="msgArt"></div>
+    <div class="${elegido ? 'artGrid' : ''}"><div class="arts">${lista.map(tarj).join('') || '<div class="sub">No hay artistas en este filtro.</div>'}</div>
+      ${elegido ? `<div class="tarjeta" id="fichaArt">${fichaArtista(elegido)}</div>` : ''}</div>`;
+  main.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { ART_FILTRO = b.dataset.f; pintarArtistas(sel); });
+  main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const a = todos[b.dataset.a];
+    if (window.matchMedia('(min-width: 1000px)').matches) pintarArtistas(a.id);
+    else verArtistaTel(a);
+  });
+  const cf = document.getElementById('copiarForm');
+  if (cf) cf.onclick = async function () { try { await navigator.clipboard.writeText(ART.formulario); this.textContent = 'Enlace copiado'; } catch (e) { prompt('Copia el enlace:', ART.formulario); } };
+  const et = document.getElementById('expTodas');
+  if (et) et.onclick = async function () {
+    this.disabled = true; this.textContent = 'Exportando…';
+    try { const r = await srv('exportarCartas', TOKEN, []); document.getElementById('msgArt').innerHTML = `<div class="ok">Listas ${r.cartas.length} cartas. <a href="${esc(r.carpeta)}" target="_blank">Abrir la carpeta</a></div>`;
+      const d = await srv('listarArtistas', TOKEN); ART = d; setTimeout(() => pintarArtistas(sel), 1500); }
+    catch (e) { document.getElementById('msgArt').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; this.disabled = false; this.textContent = 'Exportar todas las cartas'; }
+  };
+  conectarFichaArt(elegido);
+}
+function fichaArtista(a) {
+  const ch = a.ch;
+  const fila = x => `<div class="chk"><span>${x[1][1] ? '✓' : '○'} ${esc(x[0])}</span><span class="v ${x[1][1] ? 'si' : ''}">${esc(x[1][0])}</span></div>`;
+  const carta = `<div class="chk"><span>${a.carta !== 'Pendiente' ? '✓' : '○'} Carta de invitación</span><span style="display:flex;gap:6px;align-items:center">
+      ${a.pdf ? `<a class="mini linea" style="display:flex;align-items:center;text-decoration:none" href="${esc(a.pdf)}" target="_blank">Abrir PDF</a>` : ''}
+      ${ART.puedeExportar ? `<button class="mini" data-exp="${esc(a.id)}">${a.pdf ? 'Exportar de nuevo' : 'Exportar PDF'}</button>` : `<span class="v">${esc(a.carta)}</span>`}</span></div>`;
+  return `<div style="display:flex;gap:14px;align-items:center"><span class="foto" style="width:64px;height:64px;border-radius:14px;background:${COLORES_ART[a.i % 5]};color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center">${esc(iniciales(a.nombre))}</span>
+      <div><div style="font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700">${esc(a.nombre)}</div>
+        <div class="sub" style="font-size:13px">${esc(a.tipo === 'Fachada' ? 'Fachada · ' + ((ch.muro && ch.muro.lugar) || 'lugar por definir') : 'Mural de calle compartido · muro por asignar')}</div>
+        <div style="display:flex;gap:6px;margin-top:6px"><span class="chip Programada" style="font-size:11px;padding:2px 8px">${esc(a.origen)}</span><span class="chip ${a.carta === 'Pendiente' ? 'Pendiente' : 'Lista'}" style="font-size:11px;padding:2px 8px">Carta ${esc(a.carta.toLowerCase())}</span></div></div></div>
+    <div id="msgFicha"></div>
+    <div><div class="fila"><h2>Perfil para prensa</h2><span class="sub" style="font-size:12px">${ch.n} de 8</span></div>
+      ${ch.prensa.slice(0, 7).map(fila).join('')}${carta}
+      <div class="ayuda">La carta se llena sola con su nombre y ciudad, y se guarda en Drive · 06 Artistas · Cartas de invitación.</div></div>
+    <div><h2 style="margin-top:6px">Viaje y estadía</h2>${ch.viaje.map(fila).join('')}
+      <div class="ayuda">${a.tipo === 'Fachada' ? 'Salen de las tareas de su muro. Al marcarlas como Listas, se completan aquí.' : 'Se completan cuando el artista tenga muro asignado.'}</div></div>`;
+}
+function conectarFichaArt(a) {
+  if (!a) return;
+  document.querySelectorAll('[data-exp]').forEach(b => b.onclick = async function () {
+    this.disabled = true; this.textContent = 'Exportando…';
+    try { const r = await srv('exportarCartas', TOKEN, [this.dataset.exp]); window.open(r.cartas[0].url, '_blank');
+      ART = await srv('listarArtistas', TOKEN);
+      if (document.getElementById('fichaArt')) pintarArtistas(a.id); else verArtistaTel(ART.artistas.find(x => x.id === a.id));
+    } catch (e) { document.getElementById('msgFicha').innerHTML = `<div class="alerta">${esc(e.message)}</div>`; this.disabled = false; this.textContent = 'Exportar PDF'; }
+  });
+}
+function verArtistaTel(a) {
+  a = Object.assign(a, { i: ART.artistas.indexOf(a), ch: checksArtista(a) });
+  app.querySelector('main').innerHTML = `<button class="enlace" id="volverArt">← Artistas</button><div class="tarjeta">${fichaArtista(a)}</div>`;
+  document.getElementById('volverArt').onclick = () => pintarArtistas();
+  conectarFichaArt(a);
+  window.scrollTo(0, 0);
+}
+
+/* ───────── Presupuesto (Ejecutivo) ───────── */
+function verPresupuesto() {
+  marcarNav('presupuesto');
+  const R = RESUMEN || {}, pres = Number(R.presupuesto) || 0, pag = Number(R.pagado) || 0, com = Number(R.comprometido) || 0, porPagar = Math.max(0, com - pag);
+  app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + `<main>
+    <div class="caja" style="padding-bottom:14px;gap:10px"><div class="cab"><span>Aprobado · ${usd(pres)} USD</span></div>
+      <div class="presu"><span style="width:${pres ? pag / pres * 100 : 0}%;background:var(--tinta)"></span><span style="width:${pres ? porPagar / pres * 100 : 0}%;background:#7FC8C8"></span></div>
+      <div class="tres"><div><div class="sub" style="font-size:12px">■ Pagado</div><b>${usd(pag)}</b></div><div><div class="sub" style="font-size:12px;color:#3FA3A3">■ Por pagar</div><b>${usd(porPagar)}</b></div><div><div class="sub" style="font-size:12px">Libre</div><b>${usd(pres - com)}</b></div></div>
+      <div class="sub" style="font-size:12px">Comprometido = pagado + por pagar (${usd(com)}). Libre = lo que aún no tiene acuerdo.${R.porRepartir ? ' Sin partida asignada: ' + usd(R.porRepartir) + '.' : ''}</div></div>
+    <a class="boton linea" style="display:flex;align-items:center;justify-content:center;text-decoration:none;height:44px;font-size:14px" target="_blank" href="https://docs.google.com/spreadsheets/d/12oMjvzBvniNCN0V8VWFfW2ewxik45y3nnXgydsTqB9Y/edit#gid=3">Abrir partidas y desembolsos en el sheet</a>
+  </main>`;
+  conectarSalir();
 }
 </script>
 </body>
