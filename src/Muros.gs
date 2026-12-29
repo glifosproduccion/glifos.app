@@ -407,3 +407,19 @@ function rehacerFormularioArtistas() {
   orden.forEach(function (it, i) { if (it) form.moveItem(it.getIndex(), i); });
   return form.getItems().map(function (x) { return x.getIndex() + ' ' + x.getTitle(); }).join('\n');
 }
+
+// ===== Ajuste de textos del formulario (28 dic) =====
+function ajustarFormularioArtistas() {
+  var form = FormApp.openById('157h77zgaJoJbY17pagPrE7B3PaxH56blBNQ12xsZ-Qw');
+  var it = function (t) { return form.getItems().filter(function (x) { return x.getTitle() === t; })[0]; };
+  var a = it('Nombre y apellido'); if (a) a.setHelpText('De la persona de contacto.');
+  var b = it('Integrantes del crew'); if (b) b.setHelpText('Escribe el nombre artístico de cada integrante, uno por línea.');
+  var c = form.getItems().filter(function (x) { return /foto/i.test(x.getTitle()); })[0];
+  if (c) c.setHelpText('Sube 4 fotos en buena calidad. Te sugerimos 3 de tus piezas y 1 tuya, como te sientas más cómodo mostrándote.');
+  var d = it('Talla de camiseta'); if (d) form.deleteItem(d);
+  form.setDescription('GLYFOS es un festival de Graffiti y Muralismo en Caracas, del 5 al 7 de marzo de 2027. Si te interesa participar, completar este formulario confirma tu participación. Toma unos 5 minutos.\n\n' +
+    'Cómo llenarlo:\n1. Quién eres: tu nombre artístico, tus datos de contacto y si pintas con un crew.\n2. Dónde vives: país, ciudad y, si estás en Venezuela, tu estado.\n' +
+    '3. Tu trabajo: disciplina, experiencia, biografía, redes y 4 fotos.\n4. Para la producción: restricciones de comida y tu autorización para usar el material.\n\n' +
+    'Por qué te lo pedimos: con esta información armamos tu perfil para prensa, redes y las piezas impresas del festival, y coordinamos contigo tu participación. Solo la usa el equipo de GLYFOS.\n\n' +
+    'Para subir las fotos, Google te pedirá iniciar sesión con tu cuenta.\n\n¿Dudas? Escríbenos a glyfosfestival@gmail.com');
+}
