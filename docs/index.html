@@ -1726,7 +1726,7 @@ function pintarPresupuesto(mensaje) {
       ${barra(g.presupuesto, g.comprometido, g.pagado)}<div class="sub" style="font-size:12px">${estadoTxt(g.presupuesto, g.comprometido, g.pagado)}</div>
       ${PRES_GRUPO === g.grupo ? `<div style="margin-top:8px">${g.grupo === 'Muros' ? muros() : categorias(g)}</div>` : ''}</div>`;
   const conv = P.grupos.find(g => g.grupo === 'Conversatorio');
-  const convItems = conv ? zonasDe('Conversatorio').map(z => `<div class="fila" style="justify-content:space-between;font-size:14px;padding:8px 0;border-top:1px solid #E2E2E2"><span>${esc(z.item.replace(/^Conversatorio:\s*/i, ''))}</span><span>${z.monto ? fUSD(z.monto) : 'Sin monto'}</span></div>`).join('') +
+  const convItems = conv ? zonasDe('Conversatorio').map(z => `<div class="fila" style="justify-content:space-between;font-size:14px;padding:8px 0;border-top:1px solid #E2E2E2"><span>${esc((t => t.charAt(0).toUpperCase() + t.slice(1))(z.item.replace(/^Conversatorio:\s*/i, '')))}</span><span>${z.monto ? fUSD(z.monto) : 'Sin monto'}</span></div>`).join('') +
     partidasDe('Conversatorio').map(p => `<div class="fila" style="justify-content:space-between;font-size:14px;padding:8px 0;border-top:1px solid #E2E2E2"><span>${esc(p.concepto)}</span><span>${fUSD(p.presupuesto)}</span></div>`).join('') : '';
   const kpi = (color, t, v, s) => `<div><div class="sub" style="font-size:12px"><span style="color:${color}">■</span> ${t}</div><div class="big">${fUSD(v)}</div><div class="sub" style="font-size:11px">${s}</div></div>`;
   main.innerHTML = `${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
