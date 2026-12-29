@@ -1673,8 +1673,62 @@ async function verPresupuesto(mensaje) {
 function pintarPresupuesto(mensaje) {
   const P = PRES, T = P.total, main = app.querySelector('main');
   const libre = T.presupuesto - T.comprometido;
-  const filaG = g => `<tr class="click" data-g="${esc(g.grupo)}"><td><b>${esc(g.grupo)}</b> <span class="sub" style="font-size:11px">${PRES_GRUPO === g.grupo ? '▲' : '▼'}</span></td><td>${fUSD(g.presupuesto)}</td><td>${fUSD(g.comprometido)}</td><td>${fUSD(g.pagado)}</td><td><b>${fUSD(g.libre)}</b></td></tr>` +
-    (PRES_GRUPO === g.grupo ? P.partidas.filter(p => p.grupo === g.grupo).map(p => `<tr class="sub2"><td style="padding-left:18px"><span class="sub" style="font-size:11px">${esc(p.id)}</span> ${esc(p.concepto || p.categoria)}<div class="sub" style="font-size:11px">${esc(p.proveedor || '')}${p.condicion ? ' · ' + esc(p.condicion) : ''}</div></td><td>${fUSD(p.presupuesto)}</td><td>${fUSD(p.comprometido)}</td><td>${fUSD(p.pagado)}</td><td><button class="enlace" data-ed="${esc(p.id)}" style="font-size:12px">Editar</button></td></tr>`).join('') + (g.grupo === 'Producción' || g.grupo === 'Comunicaciones' || g.grupo === 'Registro Audiovisual' ? `<tr class="sub2"><td colspan="5" class="sub" style="font-size:12px;padding-left:18px">Lo de las zonas se edita en la hoja Zonas.</td></tr>` : '') : '');
+  const sinAsignar = P.porRepartir || 0;
+  const reservado = Math.max(0, T.presupuesto - T.comprometido - sinAsignar);
+  const conAcuerdo = Math.max(0, T.comprometido - T.pagado);
+  const pct = v => T.presupuesto ? (v / T.presupuesto * 100).toFixed(2) : 0;
+  const N = '#FF4800', G = '#B8B8B8', A = '#949494';
+  const barra = (pres, comp, pag) => `<div class="presu" style="height:6px;margin:6px 0"><span style="width:${pres ? pag / pres * 100 : 0}%;background:#000"></span><span style="width:${pres ? Math.max(0, comp - pag) / pres * 100 : 0}%;background:${N}"></span><span style="width:${pres ? Math.max(0, pres - comp) / pres * 100 : 0}%;background:${G}"></span></div>`;
+  const estadoTxt = (pres, comp, pag) => {
+    const r = [];
+    if (pag) r.push(fUSD(pag) + ' pagado');
+    if (comp - pag > 0) r.push(fUSD(comp - pag) + ' con acuerdo');
+    if (pres - comp > 0) r.push(fUSD(pres - comp) + ' reservado');
+    return r.length ? r.join(' · ') : 'Sin monto';
+  };
+  const linea = (titulo, monto, sub, extra, idEd) => `<div style="padding:10px 0;border-top:1px solid #E2E2E2">
+      <div class="fila" style="justify-content:space-between;gap:10px;align-items:baseline"><span style="font-size:14px">${titulo}</span><span style="font-size:15px;font-weight:600;white-space:nowrap">${fUSD(monto)}</span></div>
+      ${sub ? `<div class="sub" style="font-size:12px;line-height:1.5">${sub}</div>` : ''}${extra || ''}
+      ${idEd ? `<button class="enlace" data-ed="${esc(idEd)}" style="font-size:12px;margin-top:4px">Editar</button>` : ''}</div>`;
+  const partidasDe = cat => P.partidas.filter(p => p.categoria === cat && (p.presupuesto || p.comprometido || p.pagado));
+  const zonasDe = cat => {
+    const m = {};
+    (P.zonas || []).filter(z => z.categoria === cat).forEach(z => { const k = z.item; if (!m[k]) m[k] = { item: k, monto: 0, zonas: [], sinMonto: 0 }; m[k].monto += z.monto; m[k].zonas.push(z.zona); if (!z.monto) m[k].sinMonto++; });
+    return Object.values(m);
+  };
+  const detallePartida = p => [p.proveedor && p.proveedor !== 'Por definir' ? 'Proveedor o persona: ' + esc(p.proveedor) : '', p.condicion ? 'Condición: ' + esc(p.condicion) : '', estadoTxt(p.presupuesto, p.comprometido, p.pagado)].filter(Boolean).join('<br>');
+  const muros = () => {
+    const fach = partidasDe('Fachadas'), res = P.partidas.filter(p => p.categoria === 'Reserva de fachadas');
+    const calle = partidasDe('Murales de calle'), resC = P.partidas.filter(p => p.categoria === 'Reserva de murales de calle');
+    const otros = P.partidas.filter(p => p.grupo === 'Muros' && !['Fachadas', 'Reserva de fachadas', 'Murales de calle', 'Reserva de murales de calle'].includes(p.categoria) && p.presupuesto);
+    let h = fach.map(f => {
+      const r = res.find(x => String(x.concepto || '').indexOf(f.proveedor) >= 0);
+      const tot = f.presupuesto + (r ? r.presupuesto : 0), comp = f.comprometido + (r ? r.comprometido : 0), pag = f.pagado + (r ? r.pagado : 0);
+      return linea('<b>Fachada · ' + esc(f.proveedor) + '</b>', tot, esc(String(f.concepto || '').replace(/^Fachada · /, '')) + '<br>' + fUSD(f.presupuesto) + ' para el muro (pintura, equipo de altura, pasajes, hospedaje y honorario)' + (r ? ' + ' + fUSD(r.presupuesto) + ' de reserva' : '') + '<br>' + estadoTxt(tot, comp, pag), barra(tot, comp, pag), f.id);
+    }).join('');
+    if (calle.length) {
+      const c = calle[0], tot = calle.reduce((t, x) => t + x.presupuesto, 0) + resC.reduce((t, x) => t + x.presupuesto, 0);
+      const comp = calle.concat(resC).reduce((t, x) => t + x.comprometido, 0), pag = calle.concat(resC).reduce((t, x) => t + x.pagado, 0);
+      h += linea('<b>Murales de calle</b>', tot, esc(c.concepto || '') + '<br>' + fUSD(c.presupuesto) + ' para los murales' + (resC.length ? ' + ' + fUSD(resC.reduce((t, x) => t + x.presupuesto, 0)) + ' de reserva' : '') + ' · ' + esc(c.proveedor || '') + '<br>' + estadoTxt(tot, comp, pag), barra(tot, comp, pag), c.id);
+    }
+    h += otros.map(o => linea('<b>' + esc(o.concepto || o.categoria) + '</b>', o.presupuesto, estadoTxt(o.presupuesto, o.comprometido, o.pagado), '', o.id)).join('');
+    return h;
+  };
+  const categorias = g => g.categorias.map(c => {
+    const ps = partidasDe(c.categoria), zs = zonasDe(c.categoria);
+    const dentro = ps.map(p => `<div style="padding:8px 0 8px 14px;border-top:1px dashed #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px"><span style="font-size:13px">${esc(p.concepto || p.categoria)}</span><span style="font-size:13px;white-space:nowrap">${fUSD(p.presupuesto)}</span></div><div class="sub" style="font-size:12px;line-height:1.5">${detallePartida(p)}</div><button class="enlace" data-ed="${esc(p.id)}" style="font-size:12px">Editar</button></div>`).join('') +
+      zs.map(z => `<div style="padding:6px 0 6px 14px;border-top:1px dashed #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px"><span style="font-size:13px">${esc(z.item)}</span><span style="font-size:13px;white-space:nowrap">${z.monto ? fUSD(z.monto) : 'Sin monto'}</span></div><div class="sub" style="font-size:12px">${z.zonas.length > 1 ? z.zonas.length + ' lugares: ' + esc(z.zonas.join(', ')) : esc(z.zonas[0] || '')}</div></div>`).join('');
+    return linea('<b>' + esc(c.categoria) + '</b>', c.presupuesto, (c.que ? esc(c.que) + '<br>' : '') + estadoTxt(c.presupuesto, c.comprometido, c.pagado), dentro + (zs.length ? '<div class="sub" style="font-size:11px;padding-left:14px">Los ítems por lugar se editan en la hoja Zonas.</div>' : ''), '');
+  }).join('');
+  const grupos = P.grupos.filter(g => g.grupo !== 'Por repartir' && g.grupo !== 'Conversatorio');
+  const filaG = g => `<div style="padding:12px 0;border-top:1.5px solid #000">
+      <div class="fila click" data-g="${esc(g.grupo)}" style="justify-content:space-between;gap:10px;cursor:pointer;align-items:baseline"><span style="font-size:16px;font-weight:600">${esc(g.grupo)} <span class="sub" style="font-size:11px">${PRES_GRUPO === g.grupo ? '▲' : '▼'}</span></span><span style="font-size:17px;font-weight:600">${fUSD(g.presupuesto)}</span></div>
+      ${barra(g.presupuesto, g.comprometido, g.pagado)}<div class="sub" style="font-size:12px">${estadoTxt(g.presupuesto, g.comprometido, g.pagado)}</div>
+      ${PRES_GRUPO === g.grupo ? `<div style="margin-top:8px">${g.grupo === 'Muros' ? muros() : categorias(g)}</div>` : ''}</div>`;
+  const conv = P.grupos.find(g => g.grupo === 'Conversatorio');
+  const convItems = conv ? zonasDe('Conversatorio').map(z => `<div class="fila" style="justify-content:space-between;font-size:14px;padding:8px 0;border-top:1px solid #E2E2E2"><span>${esc(z.item.replace(/^Conversatorio:\s*/i, ''))}</span><span>${z.monto ? fUSD(z.monto) : 'Sin monto'}</span></div>`).join('') +
+    partidasDe('Conversatorio').map(p => `<div class="fila" style="justify-content:space-between;font-size:14px;padding:8px 0;border-top:1px solid #E2E2E2"><span>${esc(p.concepto)}</span><span>${fUSD(p.presupuesto)}</span></div>`).join('') : '';
+  const kpi = (color, t, v, s) => `<div><div class="sub" style="font-size:12px"><span style="color:${color}">■</span> ${t}</div><div class="big">${fUSD(v)}</div><div class="sub" style="font-size:11px">${s}</div></div>`;
   main.innerHTML = `${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
     <div class="fila" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
       <a class="mini linea" style="text-decoration:none;display:flex;align-items:center" target="_blank" href="https://docs.google.com/spreadsheets/d/12oMjvzBvniNCN0V8VWFfW2ewxik45y3nnXgydsTqB9Y/edit#gid=3">Abrir el sheet</a>
@@ -1683,16 +1737,20 @@ function pintarPresupuesto(mensaje) {
       <button class="mini" style="background:#000;color:#fff;border-color:#000" id="mover">Mover dinero</button></div>
     <div id="msgInf"></div>
     <div class="caja" style="gap:12px"><div class="cab"><span>Aprobado · ${fUSD(T.presupuesto)} USD</span><span class="sub" style="font-size:12px;text-transform:none;letter-spacing:0">El total no sube: lo que se mueve sale de otra partida</span></div>
-      <div class="presu"><span style="width:${T.presupuesto ? T.pagado / T.presupuesto * 100 : 0}%;background:#000"></span><span style="width:${T.presupuesto ? (T.comprometido - T.pagado) / T.presupuesto * 100 : 0}%;background:#FF4800"></span></div>
-      <div class="kpis k4" style="gap:10px"><div><div class="sub" style="font-size:12px">■ Pagado</div><div class="big">${fUSD(T.pagado)}</div></div><div><div class="sub" style="font-size:12px;color:#FF4800">■ Comprometido</div><div class="big">${fUSD(T.comprometido)}</div></div>
-        <div><div class="sub" style="font-size:12px">Libre</div><div class="big">${fUSD(libre)}</div></div><div><div class="sub" style="font-size:12px">Sin partida</div><div class="big">${fUSD(P.porRepartir)}</div></div></div></div>
+      <div class="presu"><span style="width:${pct(T.pagado)}%;background:#000"></span><span style="width:${pct(conAcuerdo)}%;background:${N}"></span><span style="width:${pct(reservado)}%;background:${G}"></span><span style="width:${pct(sinAsignar)}%;background:#FFC7AE"></span></div>
+      <div class="kpis k4" style="gap:10px">${kpi('#000', 'Ya pagado', T.pagado, 'salió de la caja')}${kpi(N, 'Con acuerdo', conAcuerdo, 'cotización o contrato cerrado, por pagar')}${kpi(G, 'Reservado', reservado, 'tiene destino, sin acuerdo todavía')}${kpi('#FFC7AE', 'Sin asignar', sinAsignar, 'para mover donde haga falta')}</div></div>
     <div class="grid2e">
-      <div class="tarjeta"><h2>Por grupo</h2><table class="tabla"><tr><th>Grupo</th><th>Presupuesto</th><th>Comprometido</th><th>Pagado</th><th>Libre</th></tr>
-        ${P.grupos.map(filaG).join('')}<tr class="tot"><td>Total</td><td>${fUSD(T.presupuesto)}</td><td>${fUSD(T.comprometido)}</td><td>${fUSD(T.pagado)}</td><td>${fUSD(libre)}</td></tr></table>
-        <div class="sub" style="font-size:12px">Toca un grupo para ver sus partidas y editarlas.</div></div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        ${conv ? `<div class="tarjeta" style="border:2px solid ${N}"><div class="fila" style="justify-content:space-between;align-items:baseline"><span style="font-size:11px;background:${N};color:#fff;padding:3px 8px;letter-spacing:.04em;text-transform:uppercase">Cierre del festival</span><span class="sub" style="font-size:12px">Domingo 7 de marzo</span></div>
+          <div class="fila" style="justify-content:space-between;align-items:baseline;margin-top:6px"><span style="font-size:20px;font-weight:600">Conversatorio</span><span style="font-size:22px;font-weight:600">${fUSD(conv.presupuesto)}</span></div>
+          ${barra(conv.presupuesto, conv.comprometido, conv.pagado)}<div class="sub" style="font-size:12px">${estadoTxt(conv.presupuesto, conv.comprometido, conv.pagado)}. A cargo de artistas internacionales y de la diáspora.</div>
+          <div style="margin-top:8px">${convItems || '<div class="sub">Sin ítems todavía.</div>'}</div>
+          <button class="mini linea" id="convMover" style="margin-top:10px;align-self:flex-start">Mover dinero aquí</button></div>` : ''}
+        <div class="tarjeta"><h2>Por grupo</h2>${grupos.map(filaG).join('')}
+          <div class="sub" style="font-size:12px;margin-top:8px">Toca un grupo para ver su desglose. <span style="color:#000">■</span> pagado · <span style="color:${N}">■</span> con acuerdo · <span style="color:${G}">■</span> reservado</div></div></div>
       <div style="display:flex;flex-direction:column;gap:16px">
         <div class="tarjeta"><h2>Desembolsos del financiador</h2>
-          ${P.desembolsos.map(d => `<div class="cuota"><span class="dot ${d.recibido ? 'on' : ''}">${d.n}</span><div><div class="t" style="font-size:14px">${esc(d.fecha || 'Sin fecha')}</div><div class="sub">${d.recibido ? 'Pedido ' + fUSD(d.pedido) + (d.tasa ? ' · tasa ' + esc(String(Math.round(d.tasa * 100) / 100).replace('.', ',')) : '') : 'Por recibir'} · <button class="enlace" data-des="${d.n}" style="font-size:12px">Editar</button></div></div><div class="m" style="font-size:16px">${fUSD(d.recibido || d.pedido)}</div></div>`).join('')}</div>
+          ${P.desembolsos.map(d => `<div class="cuota"><span class="dot ${d.recibido ? 'on' : ''}">${d.n}</span><div><div class="t" style="font-size:14px">${esc(d.fecha || 'Sin fecha')}</div><div class="sub">${d.recibido ? 'Pedido ' + fUSD(d.pedido) + ' · llegó ' + fUSD(d.recibido) + (d.recibido - d.pedido ? ' · diferencia ' + fUSD(d.recibido - d.pedido) : '') + (d.tasa ? ' · tasa ' + esc(String(Math.round(d.tasa * 100) / 100).replace('.', ',')) : '') : 'Por recibir'} · <button class="enlace" data-des="${d.n}" style="font-size:12px">Editar</button></div></div><div class="m" style="font-size:16px">${fUSD(d.recibido || d.pedido)}</div></div>`).join('')}</div>
         ${P.desembolsos[0] && P.desembolsos[0].nota ? `<div class="nota">${esc(P.desembolsos[0].nota)}</div>` : ''}
         <div class="tarjeta"><h2>Últimos cambios</h2>${P.movimientos.length ? P.movimientos.slice(0, 4).map(m => `<div class="cuota"><span class="dot on">↔</span><div><div class="t" style="font-size:14px">${esc(m.fecha)} · ${esc(m.quien)}</div><div class="sub">${esc(m.de)} → ${esc(m.a)} · ${esc(m.motivo)}</div></div><div class="m" style="font-size:16px">${fUSD(m.monto)}</div></div>`).join('') : '<div class="sub">Todavía no hay cambios hechos desde la app.</div>'}</div>
       </div></div>`;
@@ -1701,6 +1759,7 @@ function pintarPresupuesto(mensaje) {
   main.querySelectorAll('[data-ed]').forEach(b => b.onclick = e => { e.stopPropagation(); editarPartidaUI(P.partidas.find(p => p.id === b.dataset.ed)); });
   main.querySelectorAll('[data-des]').forEach(b => b.onclick = () => editarDesembolsoUI(P.desembolsos[b.dataset.des - 1]));
   document.getElementById('mover').onclick = () => moverDineroUI();
+  const cm = document.getElementById('convMover'); if (cm) cm.onclick = () => { moverDineroUI(); const p = P.partidas.find(x => x.categoria === 'Conversatorio'); const a = document.getElementById('a'); if (p && a) { a.value = p.id; a.dispatchEvent(new Event('change')); } };
   document.getElementById('hist').onclick = () => historialCambiosUI();
   const exportar = async (tipo, btn) => {
     const caja = document.getElementById('msgInf'); btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Generando…';

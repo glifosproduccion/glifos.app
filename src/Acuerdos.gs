@@ -597,14 +597,18 @@ function presupuestoDatos(token) {
     if (!grupos[f[0]]) { grupos[f[0]] = { grupo: f[0], presupuesto: 0, comprometido: 0, pagado: 0, categorias: [] }; orden.push(f[0]); }
     const g = grupos[f[0]];
     g.presupuesto += Number(f[3]) || 0; g.comprometido += Number(f[4]) || 0; g.pagado += Number(f[5]) || 0;
-    g.categorias.push({ categoria: f[1], presupuesto: Number(f[3]) || 0, comprometido: Number(f[4]) || 0, pagado: Number(f[5]) || 0 });
+    g.categorias.push({ categoria: f[1], que: typeof f[2] === 'number' ? Math.round(f[2] * 100) + '%' : String(f[2] || ''), presupuesto: Number(f[3]) || 0, comprometido: Number(f[4]) || 0, pagado: Number(f[5]) || 0 });
   });
   const lista = orden.map(function (k) { const g = grupos[k]; g.libre = g.presupuesto - g.comprometido; return g; })
     .sort(function (a, b) { return b.presupuesto - a.presupuesto; });
   if (!total) total = lista.reduce(function (t, g) { t.presupuesto += g.presupuesto; t.comprometido += g.comprometido; t.pagado += g.pagado; return t; }, { presupuesto: 0, comprometido: 0, pagado: 0 });
   const partidas = leerPartidas_().map(function (p) { delete p.fila; return p; });
   const pr = partidas.filter(function (p) { return p.categoria === 'Por repartir'; })[0];
-  return { total: total, grupos: lista, partidas: partidas, porRepartir: pr ? pr.presupuesto : 0,
+  const hz = hoja_('Zonas'), nz = Math.max(0, hz.getLastRow() - 16);
+  const zonas = nz ? hz.getRange(17, 1, nz, 15).getValues().filter(function (f) { return f[2] && f[14]; }).map(function (f) {
+    return { zona: f[0], item: f[2], monto: Number(f[12]) || 0, estado: f[9], nota: f[13], categoria: f[14] };
+  }) : [];
+  return { total: total, grupos: lista, partidas: partidas, porRepartir: pr ? pr.presupuesto : 0, zonas: zonas,
            desembolsos: leerDesembolsos_(), movimientos: leerMovimientos_() };
 }
 
