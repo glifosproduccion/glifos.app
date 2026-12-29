@@ -441,3 +441,12 @@ function filtroInteresFormulario() {
     'Por qué te lo pedimos: con esta información armamos tu perfil para prensa, redes y las piezas impresas del festival, y coordinamos contigo tu participación. Solo la usa el equipo de GLYFOS.\n\n' +
     'Para subir las fotos, Google te pedirá iniciar sesión con tu cuenta.\n\n¿Dudas? Escríbenos a glyfosfestival@gmail.com');
 }
+
+// ===== Arreglo de opciones del filtro de interés =====
+function arreglarFiltroInteres() {
+  var form = FormApp.openById('157h77zgaJoJbY17pagPrE7B3PaxH56blBNQ12xsZ-Qw');
+  var item = form.getItems().filter(function (x) { return x.getTitle() === '¿Te interesa participar en GLYFOS?'; })[0];
+  var q = item.asMultipleChoiceItem();
+  q.setChoices([q.createChoice('Sí', FormApp.PageNavigationType.CONTINUE), q.createChoice('No', FormApp.PageNavigationType.SUBMIT)]);
+  console.log(q.getChoices().map(function (c) { return c.getValue() + ' → ' + c.getPageNavigationType(); }).join(' | '));
+}
