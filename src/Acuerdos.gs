@@ -720,7 +720,17 @@ function exportarInforme(token, tipo) {
     P.grupos.map(function (g) { return '<tr><td ' + tdl + '><b>' + e(g.grupo) + '</b></td><td ' + td + '>' + n(g.presupuesto) + '</td><td ' + td + '>' + n(g.comprometido) + '</td><td ' + td + '>' + n(g.pagado) + '</td><td ' + td + '><b>' + n(g.libre) + '</b></td></tr>'; }).join('') +
     '<tr><td ' + tdl + '><b>Total</b></td><td ' + td + '><b>' + n(P.total.presupuesto) + '</b></td><td ' + td + '><b>' + n(P.total.comprometido) + '</b></td><td ' + td + '><b>' + n(P.total.pagado) + '</b></td><td ' + td + '><b>' + n(P.total.presupuesto - P.total.comprometido) + '</b></td></tr></table>';
   html += h2('3. Detalle de partidas') + '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Grupo</th><th ' + thl + '>Concepto</th><th ' + thl + '>Proveedor o persona</th><th ' + th + '>Presupuesto</th><th ' + th + '>Comprometido</th><th ' + thl + '>Condición</th></tr>' +
-    P.partidas.filter(function (p) { return p.presupuesto || p.comprometido; }).map(function (p) {
+    (function () {
+      const pa = P.partidas.filter(function (p) { return (p.presupuesto || p.comprometido) && p.categoria !== 'Pago a artistas'; });
+      const art = P.partidas.filter(function (p) { return p.categoria === 'Pago a artistas'; });
+      if (art.length) {
+        const fila = { grupo: art[0].grupo, concepto: 'Pago a artistas (fachadas y murales de calle)', proveedor: 'Artistas del festival',
+          presupuesto: art.reduce(function (t, p) { return t + p.presupuesto; }, 0), comprometido: art.reduce(function (t, p) { return t + p.comprometido; }, 0), condicion: 'Honorarios por contrato' };
+        const i = pa.findIndex(function (p) { return p.grupo !== art[0].grupo; }) ;
+        pa.splice(i < 0 ? pa.length : Math.max(0, pa.filter(function (p) { return p.grupo === art[0].grupo; }).length), 0, fila);
+      }
+      return pa;
+    })().map(function (p) {
       return '<tr><td ' + tdl + '>' + e(p.grupo) + '</td><td ' + tdl + '>' + e(p.concepto || p.categoria) + '</td><td ' + tdl + '>' + e(p.proveedor) + '</td><td ' + td + '>' + n(p.presupuesto) + '</td><td ' + td + '>' + n(p.comprometido) + '</td><td ' + tdl + '>' + e(p.condicion) + '</td></tr>';
     }).join('') + '</table><p style="color:#555">Las zonas (operación y público) están en la hoja Zonas y suman ' + n(P.total.presupuesto - P.partidas.reduce(function (t, p) { return t + p.presupuesto; }, 0)) + ' USD.</p>';
   html += h2('4. Pagos realizados') + (pagos.length ? '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Fecha</th><th ' + thl + '>Partida</th><th ' + thl + '>Detalle</th><th ' + th + '>USD</th><th ' + thl + '>Forma</th><th ' + th + '>Tasa</th><th ' + thl + '>Comprobante</th></tr>' +
