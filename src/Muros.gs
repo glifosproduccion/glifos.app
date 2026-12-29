@@ -423,3 +423,21 @@ function ajustarFormularioArtistas() {
     'Por qué te lo pedimos: con esta información armamos tu perfil para prensa, redes y las piezas impresas del festival, y coordinamos contigo tu participación. Solo la usa el equipo de GLYFOS.\n\n' +
     'Para subir las fotos, Google te pedirá iniciar sesión con tu cuenta.\n\n¿Dudas? Escríbenos a glyfosfestival@gmail.com');
 }
+
+// ===== Primer filtro: ¿te interesa participar? (29 dic) =====
+function filtroInteresFormulario() {
+  var form = FormApp.openById('157h77zgaJoJbY17pagPrE7B3PaxH56blBNQ12xsZ-Qw');
+  var it = function (t) { return form.getItems().filter(function (x) { return x.getTitle() === t; })[0]; };
+  if (it('¿Te interesa participar en GLYFOS?')) throw new Error('Ya existe.');
+  var q = form.addMultipleChoiceItem().setTitle('¿Te interesa participar en GLYFOS?').setRequired(true);
+  q.setChoices([q.createChoice('Sí', FormApp.PageNavigationType.CONTINUE), q.createChoice('No', FormApp.PageNavigationType.SUBMIT)]);
+  var p = form.addPageBreakItem().setTitle('Quién eres');
+  form.moveItem(q.getIndex(), it('Nombre artístico').getIndex() + 1);
+  form.moveItem(p.getIndex(), q.getIndex() + 1);
+  form.setConfirmationMessage('¡Gracias por responder! Si nos dijiste que sí, te enviamos un correo de confirmación y la coordinación de talentos se pondrá en contacto contigo.');
+  form.setDescription('GLYFOS es un festival de Graffiti y Muralismo en Caracas, del 5 al 7 de marzo de 2027. Primero cuéntanos si te interesa participar. Si es así, completa el resto del formulario. Toma unos 5 minutos.\n\n' +
+    'Cómo llenarlo:\n1. Quién eres: tu nombre artístico, tus datos de contacto y si pintas con un crew.\n2. Dónde vives: país, ciudad y, si estás en Venezuela, tu estado.\n' +
+    '3. Tu trabajo: disciplina, experiencia, biografía, redes y 4 fotos.\n4. Para la producción: restricciones de comida y tu autorización para usar el material.\n\n' +
+    'Por qué te lo pedimos: con esta información armamos tu perfil para prensa, redes y las piezas impresas del festival, y coordinamos contigo tu participación. Solo la usa el equipo de GLYFOS.\n\n' +
+    'Para subir las fotos, Google te pedirá iniciar sesión con tu cuenta.\n\n¿Dudas? Escríbenos a glyfosfestival@gmail.com');
+}
