@@ -320,6 +320,7 @@
     .lst .it { grid-template-columns:1.6fr 1fr .7fr auto; gap:14px; } .lst .it .m { text-align:right; }
     .big { font-size:30px; }
   }
+  .recs { display:grid; gap:16px; } @media (min-width:1000px) { .recs { grid-template-columns:1fr 1fr; align-items:start; } }
 </style>
 </head>
 <body>
@@ -456,11 +457,11 @@ function armarNav(resumen) {
   const nPagos = resumen && (resumen.porAprobar + resumen.porPagar);
   let grupos;
   if (esDireccion()) grupos = [
-    ['festival', 'Festival', [['inicio','Inicio'], ['festival','El mapa'], ['tareas','Mis tareas'], ['artistas','Artistas']]],
+    ['festival', 'Festival', [['inicio','Inicio'], ['festival','El mapa'], ['tareas','Mis tareas'], ['artistas','Artistas'], ['recursos','Recursos'], ['reportes','Reportes']]],
     ['ejecutivo', 'Ejecutivo', [['pagos','Pagos', nPagos], ['acuerdos','Acuerdos'], ['presupuesto','Presupuesto']]]];
   else if (YO.nivel === 'Director de área') grupos = [
-    ['festival', 'Festival', [['inicio','Inicio'], ['festival','El mapa'], ['tareas','Mis tareas'], ['solicitar','Pedir pago'], ['artistas','Artistas'], ['historial','Mis pagos']]]];
-  else grupos = [['festival', 'Festival', [['inicio','Inicio'], ['tareas','Mis tareas']].concat(VER_ARTISTAS ? [['artistas','Artistas']] : []).concat([['historial','Mis pagos']])]];
+    ['festival', 'Festival', [['inicio','Inicio'], ['festival','El mapa'], ['tareas','Mis tareas'], ['solicitar','Pedir pago'], ['artistas','Artistas'], ['recursos','Recursos'], ['reportes','Reportes'], ['historial','Mis pagos']]]];
+  else grupos = [['festival', 'Festival', [['inicio','Inicio'], ['tareas','Mis tareas']].concat(VER_ARTISTAS ? [['artistas','Artistas']] : []).concat([['recursos','Recursos'], ['historial','Mis pagos']])]];
   const dos = grupos.length > 1;
   document.getElementById('navDentro').innerHTML = grupos.map(g =>
     (dos ? `<div class="gl" data-grupo="${g[0]}">${g[1]}</div>` : '') +
@@ -485,7 +486,7 @@ function marcarNav(v) {
 
 function ir(v) {
   ({ inicio: () => verInicio(), pagos: () => verPagos(), aprobar: () => verPagos('aprobar'), pagar: () => verPagos('pagar'), acuerdos: () => verAcuerdos(), solicitar: verSolicitar,
-     historial: verHistorial, tareas: () => verMisTareas(), plan: () => verTareas(), artistas: () => verArtistas(), festival: () => verFestival(), presupuesto: () => verPresupuesto() }[v])();
+     historial: verHistorial, tareas: () => verMisTareas(), plan: () => verTareas(), artistas: () => verArtistas(), festival: () => verFestival(), presupuesto: () => verPresupuesto(), recursos: () => verRecursos(), reportes: () => verReportes() }[v])();
 }
 
 function cabecera(titulo, sub) {
@@ -871,6 +872,7 @@ async function verSolicitar(mensaje) {
       <div style="display:flex;gap:8px"><input id="montoV" type="number" inputmode="decimal" min="0" step="0.01" style="flex:1">
         <div class="opciones" id="moneda" style="flex-wrap:nowrap"><button type="button" data-v="USD" class="activo">USD</button><button type="button" data-v="Bs">Bs</button></div></div>
       <div id="cajaUsd" class="oculto" style="margin-top:8px"><label for="monto">Equivale en USD (para el presupuesto)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
+    <div id="tasasCaja"></div>
     <div><div class="paso">Se necesita para</div><input id="nec" type="date"></div>
     <div><div class="paso">7 · Cómo cobra el proveedor</div>${botones('metodo', OPC.metodos)}
       <div id="cajaTasa" class="oculto" style="margin-top:10px"><label>Tasa que usa</label><div class="opciones" id="tasa"><button type="button" data-v="BCV">BCV</button><button type="button" data-v="Binance">Binance</button><button type="button" data-v="Por confirmar">Por confirmar</button></div></div>
@@ -881,6 +883,7 @@ async function verSolicitar(mensaje) {
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="enviar">Enviar a Dirección</button>`;
 
+  pintarTasas(document.getElementById('tasasCaja'));
   const estado = { tipo: '', zona: '', metodo: '', moneda: 'USD', tasa: '' };
   const $ = id => document.getElementById(id);
   const elegir = (id, clave, alCambiar) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -1041,10 +1044,12 @@ function formularioPago(s, formas) {
     </div>
     <div><label for="com">Comisión de la plataforma (USD)</label><input id="com" type="number" inputmode="decimal" step="0.01" value="0"></div>
     <div><label for="comp">Comprobante o recibo</label><input id="comp" type="file" accept="image/*,application/pdf"></div>
+    <div id="tasasCaja"></div>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="guardar">Guardar pago</button>
     <button class="enlace" id="volver">Volver</button>`;
   const forma = document.getElementById('forma'), tasa = document.getElementById('tasa');
+  pintarTasas(document.getElementById('tasasCaja'), v => { tasa.value = v; tasa.dispatchEvent(new Event('input')); });
   const sugerida = formas.find(f => s.metodo && f.indexOf(s.metodo) === 0);
   if (sugerida) forma.value = sugerida;
   const actualizar = () => {
@@ -1811,6 +1816,116 @@ function historialCambiosUI() {
   main.innerHTML = `<div class="tarjeta">${PRES.movimientos.length ? `<table class="tabla"><tr><th>Fecha</th><th>Quién</th><th>Sale de</th><th>Va a</th><th>Monto</th><th>Motivo</th></tr>${PRES.movimientos.map(m => `<tr><td>${esc(m.fecha)}</td><td>${esc(m.quien)}</td><td>${esc(m.de)}</td><td>${esc(m.a)}</td><td><b>${fUSD(m.monto)}</b></td><td>${esc(m.motivo)}</td></tr>`).join('')}</table>` : '<div class="sub">Todavía no hay cambios.</div>'}</div>
     <button class="enlace" id="volver">Volver</button>`;
   document.getElementById('volver').onclick = () => verPresupuesto();
+}
+
+
+/* ───────── Tasas del día ───────── */
+let TASAS = null;
+const nBs = x => (Number(x) || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function pintarTasas(caja, alElegir) {
+  if (!caja) return;
+  caja.innerHTML = '<div class="tarjeta"><div class="sub">Cargando tasas…</div></div>';
+  try { TASAS = await srv('tasasHoy', TOKEN); } catch (e) { caja.innerHTML = ''; return; }
+  const T = TASAS;
+  const fila = (k, sim, nom, t, extra) => `<div class="cuota"><span class="dot ${t ? 'on' : ''}">${sim}</span><div><div class="t" style="font-size:14px">${nom}</div><div class="sub">${t ? esc(t.fecha) + (t.fuente ? ' · ' + esc(t.fuente) : '') : 'Se llena la próxima mañana'}${extra || ''}</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b class="m">${t ? nBs(t.valor) : '—'}</b>${t && alElegir ? `<button class="enlace" data-usar="${k}" style="font-size:12px">Usar</button>` : ''}</div></div>`;
+  caja.innerHTML = `<div class="tarjeta" style="gap:10px"><div class="fila"><h2>Tasas del día</h2><span class="sub" style="font-size:12px">Se actualizan solas cada mañana</span></div>
+    ${fila('bcv', '$', 'Dólar BCV', T.bcv)}${fila('euro', '€', 'Euro BCV', T.euro)}${fila('usdt', '₮', 'USDT Binance', T.usdt, ' · promedio P2P')}
+    <div style="border-top:1.5px solid #000;padding-top:10px;display:flex;flex-direction:column;gap:8px"><div class="t" style="font-size:14px">Calcular</div>
+      <div class="dos"><div style="display:flex;gap:6px;align-items:center"><input id="calcUsd" type="number" step="0.01" placeholder="USD"><select id="calcT" style="max-width:120px"><option value="bcv">BCV</option><option value="usdt">Binance</option><option value="euro">Euro</option></select></div>
+        <div id="calcBs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#F2F2F2;border:0">— Bs</div></div></div>
+    <div class="sub" style="font-size:12px">${T.puedeCorregir ? '<button class="enlace" id="corregirT" style="font-size:12px">Corregir a mano</button> · ' : ''}<a href="https://alcambio.app" target="_blank">Ver en alcambio.app</a></div>
+    <div id="formT" class="oculto" style="display:flex;flex-direction:column;gap:8px"><div class="tres"><input id="tB" placeholder="Dólar BCV" inputmode="decimal"><input id="tE" placeholder="Euro BCV" inputmode="decimal"><input id="tU" placeholder="USDT Binance" inputmode="decimal"></div><button class="mini" id="guardarT">Guardar tasas</button></div></div>`;
+  const calc = () => { const t = T[caja.querySelector('#calcT').value], u = Number(caja.querySelector('#calcUsd').value); caja.querySelector('#calcBs').textContent = t && u ? nBs(u * t.valor) + ' Bs' : '— Bs'; };
+  caja.querySelector('#calcUsd').oninput = calc; caja.querySelector('#calcT').onchange = calc;
+  caja.querySelectorAll('[data-usar]').forEach(b => b.onclick = () => alElegir(T[b.dataset.usar].valor, b.dataset.usar));
+  const c = caja.querySelector('#corregirT');
+  if (c) c.onclick = () => caja.querySelector('#formT').classList.toggle('oculto');
+  const g = caja.querySelector('#guardarT');
+  if (g) g.onclick = async () => { g.disabled = true; try { await srv('corregirTasas', TOKEN, { bcv: caja.querySelector('#tB').value, euro: caja.querySelector('#tE').value, usdt: caja.querySelector('#tU').value }); pintarTasas(caja, alElegir); } catch (e) { alertar(caja, e.message); g.disabled = false; } };
+}
+
+/* ───────── Recursos ───────── */
+let REC = null, REC_SEC = 'Todo';
+async function verRecursos(mensaje) {
+  marcarNav('recursos');
+  app.innerHTML = cabecera('Recursos', 'Lo que necesitas para trabajar en GLYFOS') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  try { REC = await srv('listarRecursos', TOKEN); } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  const R = REC, secs = ['Todo'].concat(R.secciones.filter(s => s === 'Marca' || R.recursos.some(r => r.seccion === s)));
+  const lista = R.recursos.filter(r => REC_SEC === 'Todo' || r.seccion === REC_SEC);
+  const colores = `<div style="padding-top:12px;border-top:1px solid #D9D9D9"><div class="t" style="margin-bottom:8px">Colores</div><div style="display:flex;gap:8px">${[['Naranja', '#FF4800'], ['Plata', '#949494'], ['Negro', '#000000'], ['Blanco', '#FFFFFF']].map(c => `<div style="flex:1"><div style="height:44px;background:${c[1]};border:1.5px solid #000"></div><div class="sub" style="font-size:11px;margin-top:4px">${c[0]}<br>${c[1]}</div></div>`).join('')}</div><div class="sub" style="font-size:12px;margin-top:8px">Letra: Neue Haas Display (marca) · Inter Tight (app y documentos)</div></div>`;
+  const vista = r => /\.(svg|png|jpe?g)$/i.test(r.enlace) ? `<span style="width:120px;height:46px;flex:none;border:1.5px solid #000;background:${/plata/i.test(r.titulo) ? '#000' : /naranja sobre/i.test(r.titulo) ? '#949494' : '#fff'} url('${esc(r.enlace)}') center/${/\.jpe?g$/i.test(r.enlace) ? 'cover' : '86% auto'} no-repeat"></span>` : '';
+  const item = r => `<div class="it" style="grid-template-columns:${vista(r) ? 'auto ' : ''}1fr auto">${vista(r)}<div><div class="t">${esc(r.titulo)}</div><div class="sub">${esc(r.descripcion || '')}${R.puedeEditar ? ` · <span style="font-size:11px">Lo ve: ${esc(r.ver)}</span>` : ''}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${r.tipo === 'Enlace' && /forms/.test(r.enlace) ? `<button class="mini linea" data-copiar="${esc(r.enlace)}">Copiar enlace</button>` : ''}
+        <a class="mini ${/forms/.test(r.enlace) ? '' : 'linea'}" style="text-decoration:none;display:flex;align-items:center" href="${esc(r.enlace)}" target="_blank">${r.tipo === 'Carpeta' ? 'Abrir carpeta' : /\.(svg|png|jpe?g)$/i.test(r.enlace) ? 'Descargar' : 'Abrir'}</a>
+        ${R.puedeEditar ? `<button class="enlace" data-borrar="${esc(r.id)}" style="font-size:12px">Quitar</button>` : ''}</div></div>`;
+  const porSec = R.secciones.map(s => { const l = lista.filter(r => r.seccion === s); if (!l.length && !(s === 'Marca' && (REC_SEC === 'Todo' || REC_SEC === 'Marca'))) return ''; return `<div class="tarjeta lst"><h2>${esc(s)}</h2>${l.map(item).join('')}${s === 'Marca' ? colores : ''}</div>`; }).join('');
+  main.innerHTML = `${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <div class="fila" style="flex-wrap:wrap"><div class="zchips">${secs.map(s => `<button data-sec="${esc(s)}" class="${s === REC_SEC ? 'activo' : ''}">${esc(s)}</button>`).join('')}</div>
+      ${R.puedeEditar ? '<button class="mini" style="background:#000;color:#fff;border-color:#000" id="agregar">+ Agregar recurso</button>' : ''}</div>
+    <div class="recs">${porSec || '<div class="sub">Todavía no hay recursos para tu área.</div>'}</div>
+    ${R.puedeEditar ? '<div class="sub" style="font-size:12px">Las cotizaciones, acuerdos, pagos y presupuesto no van aquí: están en la parte Ejecutiva. Si una carpeta de Drive no abre, hay que compartirla con esa persona desde el Drive.</div>' : ''}`;
+  main.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { REC_SEC = b.dataset.sec; verRecursos(); });
+  main.querySelectorAll('[data-copiar]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copiar); b.textContent = 'Copiado'; } catch (e) { prompt('Copia el enlace:', b.dataset.copiar); } });
+  main.querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => { if (!confirm('¿Quitar este recurso de la app? El archivo no se borra del Drive.')) return; b.disabled = true; try { await srv('borrarRecurso', TOKEN, b.dataset.borrar); verRecursos('Recurso quitado.'); } catch (e) { alertar(main, e.message); } });
+  const ag = document.getElementById('agregar'); if (ag) ag.onclick = agregarRecursoUI;
+}
+
+function agregarRecursoUI() {
+  marcarNav('recursos');
+  app.innerHTML = cabecera('Agregar recurso', 'Recursos') + '<main></main>';
+  conectarSalir();
+  const main = app.querySelector('main'), R = REC;
+  main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:14px">
+      <div><label>Sección</label><select id="sec">${R.secciones.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
+      <div><label>Título</label><input id="tit"></div>
+      <div><label>Descripción (opcional)</label><input id="des"></div>
+      <div><label>Archivo</label><input id="arch" type="file"></div>
+      <div><label>O un enlace</label><input id="enl" placeholder="https://"></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px"><div class="tarjeta" style="gap:10px"><h2>Quién lo ve</h2>
+      ${R.opcionesVer.map((o, i) => `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" value="${esc(o)}" ${i === 0 ? 'checked' : ''} style="width:18px;height:18px">${esc(o)}${i < 3 ? '' : ' (área)'}</label>`).join('')}
+      <div class="sub" style="font-size:12px">Tú y Ronald siempre lo ven. Las cotizaciones y lo de dinero no van aquí.</div></div>
+      <p class="alerta oculto" id="err"></p><button class="boton" id="ok">Guardar</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
+  const $ = id => document.getElementById(id);
+  const cajas = [...main.querySelectorAll('input[type=checkbox]')];
+  cajas.forEach(c => c.onchange = () => { if (c.checked && c.value === 'Todo el equipo') cajas.forEach(x => { if (x !== c) x.checked = false; }); else if (c.checked) cajas[0].checked = false; });
+  $('volver').onclick = () => verRecursos();
+  $('ok').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
+    try {
+      const archivo = await leerArchivo($('arch'));
+      await srv('agregarRecurso', TOKEN, { seccion: $('sec').value, titulo: $('tit').value, descripcion: $('des').value, enlace: $('enl').value, ver: cajas.filter(c => c.checked).map(c => c.value) }, archivo);
+      verRecursos('Recurso agregado.');
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar'; }
+  };
+}
+
+/* ───────── Reportes ───────── */
+async function verReportes() {
+  marcarNav('reportes');
+  app.innerHTML = cabecera('Reportes', esDireccion() ? 'Isis, Ronald y directivos de área' : 'Reportes de tu área · ' + (YO.area || '')) + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  let areas = [];
+  try { areas = (await srv('opcionesTareas', TOKEN)).areas || []; } catch (e) {}
+  const reps = [
+    ['avance', 'Avance del festival', 'Muros por etapa, tareas listas y atrasadas por área, artistas con perfil completo y cuánto falta para el 5 de marzo.'],
+    ['muros', 'Muro por muro', 'Una página por muro: lugar, artista, etapa, tareas de lugar y de artista, responsables y fechas.'],
+    ['artistas', 'Artistas', 'Perfil para prensa de cada artista: bio, redes, origen, respuesta al formulario y estado de la carta.'],
+    ['tareas', 'Tareas por área', 'Lista de tareas por área y responsable, con lo atrasado primero. Sirve para la reunión semanal.']];
+  main.innerHTML = `<div class="tarjeta"><h2>Opciones</h2><div class="dos">
+      ${esDireccion() ? `<div><label>Área</label><select id="fArea"><option value="">Todas</option>${areas.map(a => `<option>${esc(a)}</option>`).join('')}</select></div>` : `<div><label>Área</label><input value="${esc(YO.area || '')}" disabled></div>`}
+      <div><label>Zona</label><select id="fZona"><option value="">Todas</option>${['Zona 1', 'Zona 2', 'Zona 3', 'Zona 4', 'Zona 5', 'General', 'Conversatorio'].map(z => `<option>${z}</option>`).join('')}</select></div></div>
+      <div class="sub" style="font-size:12px">Cada PDF se guarda en el Drive (07 Registro · Reportes) y queda el enlace para descargarlo o mandarlo.</div></div>
+    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${reps.map(r => `<div class="tarjeta" style="gap:10px"><h2>${r[1]}</h2><div style="font-size:14px;line-height:1.4">${r[2]}</div><div id="res_${r[0]}"></div><button class="boton" style="height:44px;font-size:14px" data-rep="${r[0]}">Generar PDF</button></div>`).join('')}</div>`;
+  main.querySelectorAll('[data-rep]').forEach(b => b.onclick = async function () {
+    const caja = document.getElementById('res_' + this.dataset.rep); this.disabled = true; const t = this.textContent; this.textContent = 'Generando…'; caja.innerHTML = '';
+    try { const r = await srv('generarReporte', TOKEN, this.dataset.rep, { area: esDireccion() ? document.getElementById('fArea').value : '', zona: document.getElementById('fZona').value }); caja.innerHTML = `<div class="ok"><a href="${esc(r.url)}" target="_blank">${esc(r.nombre)}</a></div>`; }
+    catch (e) { caja.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+    this.disabled = false; this.textContent = t;
+  });
 }
 
 </script>

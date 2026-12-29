@@ -704,8 +704,8 @@ function exportarInforme(token, tipo) {
   const tdl = 'style="text-align:left;border-bottom:1px solid #ccc;padding:4px 6px"';
   const h2 = function (t) { return '<h2 style="font-size:10pt;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid #000;padding-bottom:3px;margin:20px 0 6px">' + t + '</h2>'; };
   let html = '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:9.5pt;color:#000;margin:30px">' +
-    '<table style="width:100%;border-collapse:collapse;background:#FF4800"><tr><td style="padding:14px 16px;font-size:26pt;font-weight:bold;letter-spacing:2px">GLYFOS</td>' +
-    '<td style="padding:14px 16px;text-align:right;font-size:9pt">' + (interno ? 'INFORME INTERNO' : 'INFORME FINANCIERO') + '<br>AL ' + hoy + '</td></tr></table>' +
+    '<div style="border-top:8px solid #FF4800;padding-top:10px"><table style="width:100%;border-collapse:collapse"><tr><td style="font-size:26pt;font-weight:bold;letter-spacing:2px">GLYFOS</td>' +
+    '<td style="text-align:right;font-size:9pt">' + (interno ? 'INFORME INTERNO' : 'INFORME FINANCIERO') + '<br>AL ' + hoy + '</td></tr></table></div>' +
     '<h1 style="font-size:20pt;margin:16px 0 2px">Uso de los fondos</h1>' +
     '<div style="color:#555">GLYFOS · Festival de Graffiti y Muralismo · Caracas, 5 al 7 de marzo de 2027 · Montos en USD</div>' +
     '<table style="width:100%;border-collapse:collapse;border:1.5px solid #000;margin-top:12px"><tr>' +
@@ -750,4 +750,247 @@ function exportarInforme(token, tipo) {
   try { carpeta = carpetaDeConfig_('07 Registro'); } catch (err) { carpeta = DriveApp.getRootFolder(); }
   const pdf = carpeta.createFile(Utilities.newBlob(html, 'text/html', 'x.html').getAs('application/pdf').setName(nombre));
   return { url: pdf.getUrl(), nombre: nombre };
+}
+
+
+/* ═════════════ Festival · recursos, reportes y tasas del día ═════════════ */
+try { API_PUBLICA.push('listarRecursos', 'agregarRecurso', 'borrarRecurso', 'generarReporte', 'tasasHoy', 'corregirTasas'); } catch (e) {}
+
+const SECCIONES_RECURSO = ['Marca', 'Datos del festival', 'Normas', 'Artistas', 'Comunicaciones', 'Producción', 'Trámites y comunidades'];
+const VER_RECURSO = ['Todo el equipo', 'Directivos de área', 'Solo Dirección'];
+
+function hojaRecursos_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let h = ss.getSheetByName('Recursos');
+  if (!h) {
+    h = ss.insertSheet('Recursos');
+    h.getRange(1, 1, 1, 9).setValues([['ID', 'Sección', 'Título', 'Descripción', 'Tipo', 'Enlace', 'Quién lo ve', 'Agregado por', 'Fecha']]).setFontWeight('bold');
+    h.setFrozenRows(1);
+  }
+  return h;
+}
+
+/** Quién lo ve: "Todo el equipo", "Directivos de área", "Solo Dirección" o áreas separadas por coma. */
+function puedeVerRecurso_(yo, ver) {
+  if (yo.nivel === NIVEL_DIRECCION) return true;
+  const v = String(ver || 'Solo Dirección').trim();
+  if (v === 'Todo el equipo') return true;
+  if (v === 'Solo Dirección') return false;
+  if (v === 'Directivos de área') return yo.nivel === 'Director de área';
+  return v.split(',').map(function (x) { return x.trim(); }).indexOf(yo.area) >= 0;
+}
+
+function listarRecursos(token) {
+  const yo = sesion_(token);
+  const h = hojaRecursos_(), n = h.getLastRow() - 1;
+  const filas = n > 0 ? h.getRange(2, 1, n, 9).getValues().filter(function (f) { return f[0] && f[2]; }) : [];
+  let areas = [];
+  try { areas = hoja_('App_Listas').getRange(2, 4, 40, 1).getValues().map(function (f) { return f[0]; }).filter(String); } catch (e) {}
+  return {
+    recursos: filas.filter(function (f) { return puedeVerRecurso_(yo, f[6]); }).map(function (f) {
+      return { id: f[0], seccion: f[1], titulo: f[2], descripcion: f[3], tipo: f[4], enlace: f[5], ver: f[6] };
+    }),
+    secciones: SECCIONES_RECURSO, opcionesVer: VER_RECURSO.concat(areas), areas: areas,
+    puedeEditar: yo.nivel === NIVEL_DIRECCION
+  };
+}
+
+function agregarRecurso(token, d, archivo) {
+  const yo = soloDireccion_(sesion_(token));
+  if (!String(d.titulo || '').trim()) throw new Error('Escribe el título.');
+  if (SECCIONES_RECURSO.indexOf(d.seccion) < 0) throw new Error('Elige la sección.');
+  const ver = (d.ver && d.ver.length ? [].concat(d.ver) : []).join(', ');
+  if (!ver) throw new Error('Elige quién lo ve.');
+  let enlace = String(d.enlace || '').trim(), tipo = 'Enlace';
+  if (archivo && archivo.base64) { enlace = guardarArchivo_(archivo, '08 Plantillas', 'Recursos', d.titulo); tipo = 'Archivo'; }
+  if (!enlace) throw new Error('Sube un archivo o pega un enlace.');
+  if (/drive\.google\.com\/drive\/folders/.test(enlace)) tipo = 'Carpeta';
+  const id = 'R-' + Utilities.formatDate(new Date(), 'America/Caracas', 'yyMMdd-HHmmss');
+  conBloqueo_(function () { hojaRecursos_().appendRow([id, d.seccion, String(d.titulo).trim(), String(d.descripcion || '').trim(), tipo, enlace, ver, yo.nombre || yo.correo, new Date()]); });
+  return listarRecursos(token);
+}
+
+function borrarRecurso(token, id) {
+  soloDireccion_(sesion_(token));
+  conBloqueo_(function () {
+    const h = hojaRecursos_(), n = h.getLastRow() - 1;
+    const ids = n > 0 ? h.getRange(2, 1, n, 1).getValues() : [];
+    for (let i = 0; i < ids.length; i++) if (ids[i][0] === id) { h.deleteRow(i + 2); return; }
+    throw new Error('No encontré el recurso.');
+  });
+  return listarRecursos(token);
+}
+
+/** Ejecutar una vez: crea la carpeta 09 y carga los recursos de arranque. */
+function prepararRecursos() {
+  const cfg = hoja_('Config');
+  const filas = cfg.getRange(2, 1, 40, 2).getValues();
+  let id09 = (filas.filter(function (f) { return f[0] === '09 Archivos de tareas'; })[0] || [])[1];
+  if (!id09) {
+    const madre = DriveApp.getFolderById((filas.filter(function (f) { return f[0] === 'Carpeta Glifos'; })[0] || [])[1]);
+    const it = madre.getFoldersByName('09 Archivos de tareas');
+    const c = it.hasNext() ? it.next() : madre.createFolder('09 Archivos de tareas');
+    id09 = c.getId();
+    cfg.appendRow(['09 Archivos de tareas', id09]);
+  }
+  const h = hojaRecursos_();
+  if (h.getLastRow() > 1) return 'Ya había recursos cargados.';
+  const g = 'https://glifosproduccion.github.io/glifos.app/docs/marca/';
+  const carpeta = function (k) { const f = filas.filter(function (x) { return x[0] === k; })[0]; return f ? 'https://drive.google.com/drive/folders/' + f[1] : ''; };
+  const form = 'https://docs.google.com/forms/d/e/1FAIpQLSccW9ObqoPJj44x61tD2B7sAmeDiXDYyOnxPWV7n2vWDj2jqg/viewform';
+  const ahora = new Date();
+  const base = [
+    ['Marca', 'Logo GLYFOS · negro', 'SVG · versión temporal con la Y de YUBIA', 'Enlace', g + 'glyfos-negro.svg', 'Todo el equipo'],
+    ['Marca', 'Logo GLYFOS · plata', 'SVG · para fondos oscuros', 'Enlace', g + 'glyfos-plata.svg', 'Todo el equipo'],
+    ['Marca', 'Fondo de líneas · naranja sobre plata', 'JPG', 'Enlace', g + 'patron-naranja.jpg', 'Todo el equipo'],
+    ['Marca', 'Fondo de líneas · negro sobre naranja', 'JPG', 'Enlace', g + 'patron-negro.jpg', 'Todo el equipo'],
+    ['Artistas', 'Formulario · Perfil de artista', 'Para mandar con la carta · las respuestas llegan a Artistas', 'Enlace', form, 'Artistas'],
+    ['Artistas', 'Carpeta 06 Artistas', 'Cartas, fotos y perfiles', 'Carpeta', carpeta('06 Artistas'), 'Artistas'],
+    ['Datos del festival', 'Carpeta 08 Plantillas', 'Documentos base del festival', 'Carpeta', carpeta('08 Plantillas'), 'Directivos de área'],
+    ['Datos del festival', 'Carpeta 09 Archivos de tareas', 'Lo que se sube en cada tarea', 'Carpeta', 'https://drive.google.com/drive/folders/' + id09, 'Solo Dirección']
+  ];
+  base.forEach(function (b, i) { h.appendRow(['R-INI-' + (i + 1), b[0], b[1], b[2], b[3], b[4], b[5], 'Isis', ahora]); });
+  return 'Listo';
+}
+
+/* ───── Reportes en PDF ───── */
+
+function generarReporte(token, tipo, f) {
+  const yo = sesion_(token);
+  if (!puedeOrganizar_(yo)) throw new Error('Los reportes son para Dirección y directivos de área.');
+  f = f || {};
+  const area = yo.nivel === NIVEL_DIRECCION ? (f.area || '') : yo.area;
+  const zona = f.zona || '';
+  const hoy = new Date(), hoyIso = Utilities.formatDate(hoy, 'America/Caracas', 'yyyy-MM-dd');
+  const e = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  const fmt = function (iso) { if (!iso) return '—'; const p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
+  const th = 'style="text-align:left;border-bottom:1px solid #000;padding:4px 6px;font-size:8pt"';
+  const td = 'style="text-align:left;border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top"';
+  const tdr = 'style="text-align:right;border-bottom:1px solid #ccc;padding:4px 6px"';
+  const h2 = function (t) { return '<h2 style="font-size:10pt;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid #000;padding-bottom:3px;margin:20px 0 6px">' + t + '</h2>'; };
+  const tabla = function (cab, filas) { return '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr>' + cab.map(function (c) { return '<th ' + th + '>' + c + '</th>'; }).join('') + '</tr>' + filas.join('') + '</table>'; };
+  let tareas = leerTareas_();
+  if (area) tareas = tareas.filter(function (t) { return t.area === area; });
+  if (zona) tareas = tareas.filter(function (t) { return t.zona === zona; });
+  const atrasada = function (t) { return t.estado !== 'Lista' && t.fecha && t.fecha < hoyIso; };
+  const M = listarMuros(token).muros.filter(function (m) { return !zona || m.zona === zona; });
+  const etapas = ETAPAS_MURO;
+  const dias = Math.max(0, Math.ceil((new Date('2027-03-05T00:00:00') - hoy) / 864e5));
+  let A = [];
+  try { A = listarArtistas(token).artistas; } catch (err) {}
+  const titulos = { avance: 'Avance del festival', muros: 'Muro por muro', artistas: 'Artistas', tareas: 'Tareas por área' };
+  if (!titulos[tipo]) throw new Error('Reporte no válido.');
+  let html = '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:9.5pt;color:#000;margin:30px">' +
+    '<div style="border-top:8px solid #FF4800;padding-top:10px"><table style="width:100%"><tr><td style="font-size:24pt;font-weight:bold;letter-spacing:2px">GLYFOS</td>' +
+    '<td style="text-align:right;font-size:9pt">REPORTE · ' + e(titulos[tipo].toUpperCase()) + '<br>AL ' + fmt(hoyIso) + '</td></tr></table></div>' +
+    '<h1 style="font-size:20pt;margin:14px 0 2px">' + e(titulos[tipo]) + '</h1>' +
+    '<div style="color:#555">Festival de Graffiti y Muralismo · Caracas, 5 al 7 de marzo de 2027 · ' + (area ? 'Área: ' + e(area) : 'Todas las áreas') + (zona ? ' · ' + e(zona) : '') + '</div>';
+  const kpis = function (k) { return '<table style="width:100%;border-collapse:collapse;border:1.5px solid #000;margin-top:12px"><tr>' + k.map(function (x) { return '<td style="border-left:1.5px solid #000;padding:8px 10px"><div style="font-size:7.5pt">' + x[0].toUpperCase() + '</div><div style="font-size:15pt;font-weight:bold">' + x[1] + '</div></td>'; }).join('') + '</tr></table>'; };
+  if (tipo === 'avance') {
+    const listos = M.filter(function (m) { return m.etapa >= 2; }).length;
+    html += kpis([['Faltan', dias + ' días'], ['Muros listos para pintar', listos + ' de ' + M.length], ['Tareas listas', tareas.filter(function (t) { return t.estado === 'Lista'; }).length + ' de ' + tareas.length], ['Atrasadas', tareas.filter(atrasada).length]]);
+    html += h2('Muros por etapa') + tabla(['Etapa', 'Muros'], etapas.map(function (et, i) { const l = M.filter(function (m) { return m.etapa === i; }); return '<tr><td ' + td + '><b>' + e(et) + '</b></td><td ' + td + '>' + (l.length ? l.map(function (m) { return e(m.artista || m.id); }).join(', ') : '—') + '</td></tr>'; }));
+    const areas = {};
+    tareas.forEach(function (t) { const a = areas[t.area] = areas[t.area] || { total: 0, listas: 0, atrasadas: 0, sinResp: 0 }; a.total++; if (t.estado === 'Lista') a.listas++; if (atrasada(t)) a.atrasadas++; if (!t.responsable) a.sinResp++; });
+    html += h2('Tareas por área') + tabla(['Área', 'Total', 'Listas', 'Atrasadas', 'Sin responsable'], Object.keys(areas).sort().map(function (k) { const a = areas[k]; return '<tr><td ' + td + '><b>' + e(k) + '</b></td><td ' + tdr + '>' + a.total + '</td><td ' + tdr + '>' + a.listas + '</td><td ' + tdr + '>' + a.atrasadas + '</td><td ' + tdr + '>' + a.sinResp + '</td></tr>'; }));
+    if (A.length) {
+      const resp = function (a) { return a.perfil && a.perfil.interes; };
+      html += h2('Artistas') + kpis([['Artistas', A.length], ['Dijeron sí', A.filter(function (a) { return resp(a) === 'Sí'; }).length], ['Dijeron no', A.filter(function (a) { return resp(a) === 'No'; }).length], ['Cartas exportadas o enviadas', A.filter(function (a) { return a.carta !== 'Pendiente'; }).length]]);
+    }
+    const prox = tareas.filter(function (t) { return t.estado !== 'Lista' && t.fecha; }).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; }).slice(0, 15);
+    html += h2('Lo que vence primero') + (prox.length ? tabla(['Fecha', 'Tarea', 'Área', 'Responsable', 'Estado'], prox.map(function (t) { return '<tr><td ' + td + '>' + fmt(t.fecha) + (atrasada(t) ? ' <b style="color:#B3261E">atrasada</b>' : '') + '</td><td ' + td + '>' + e(t.tarea) + '</td><td ' + td + '>' + e(t.area) + '</td><td ' + td + '>' + e(t.responsable || 'Sin responsable') + '</td><td ' + td + '>' + e(t.estado) + '</td></tr>'; })) : '<p style="color:#555">No hay tareas con fecha.</p>');
+  }
+  if (tipo === 'muros') {
+    M.forEach(function (m, i) {
+      const ts = m.tareas.filter(function (t) { return !area || t.area === area; });
+      html += '<div style="' + (i ? 'page-break-before:always;' : '') + 'margin-top:16px">' + h2(e(m.id) + ' · ' + e(m.artista || 'Artista por definir')) +
+        '<p><b>Tipo:</b> ' + e(m.tipo) + ' · <b>Zona:</b> ' + e(m.zona || 'Por definir') + ' · <b>Lugar:</b> ' + e(m.lugar || 'Por definir') + ' · <b>Etapa:</b> ' + e(etapas[m.etapa]) + (m.frena ? ' · <b>Lo frena:</b> ' + e(m.frena) : '') + '</p>' +
+        (ts.length ? tabla(['Camino', 'Tarea', 'Área', 'Responsable', 'Fecha', 'Estado'], ts.map(function (t) { return '<tr><td ' + td + '>' + (t.camino === 'artistas' ? 'Artista' : 'Lugar') + '</td><td ' + td + '>' + e(t.tarea) + '</td><td ' + td + '>' + e(t.area) + '</td><td ' + td + '>' + e(t.responsable || 'Sin responsable') + '</td><td ' + td + '>' + fmt(t.fecha) + (t.atrasada ? ' <b style="color:#B3261E">atrasada</b>' : '') + '</td><td ' + td + '>' + e(t.estado) + '</td></tr>'; })) : '<p style="color:#555">Sin tareas.</p>') + '</div>';
+    });
+  }
+  if (tipo === 'artistas') {
+    if (!A.length) throw new Error('No tienes acceso a la lista de artistas.');
+    html += tabla(['Artista', 'Muro', 'Origen', 'Formulario', 'Carta', 'Bio corta', 'Redes'], A.map(function (a) {
+      const p = a.perfil || {};
+      return '<tr><td ' + td + '><b>' + e(a.nombre) + '</b></td><td ' + td + '>' + e(a.tipo === 'Fachada' ? a.muro : 'Muro compartido') + '</td><td ' + td + '>' + e([a.origen, p.ciudad].filter(String).join(' · ')) + '</td><td ' + td + '>' + e(p.interes ? (p.interes === 'Sí' ? 'Dijo sí' : 'Dijo no') : 'Sin respuesta') + '</td><td ' + td + '>' + e(a.carta) + '</td><td ' + td + '>' + e(p.bioCorta || '—') + '</td><td ' + td + '>' + e(p.redes || '—') + '</td></tr>';
+    }));
+  }
+  if (tipo === 'tareas') {
+    const grupos = {};
+    tareas.forEach(function (t) { (grupos[t.area] = grupos[t.area] || []).push(t); });
+    Object.keys(grupos).sort().forEach(function (k) {
+      const l = grupos[k].sort(function (a, b) { const x = atrasada(a) ? 0 : 1, y = atrasada(b) ? 0 : 1; return x - y || ((a.fecha || '9') < (b.fecha || '9') ? -1 : 1); });
+      html += h2(e(k) + ' · ' + l.length + ' tareas') + tabla(['Fecha', 'Tarea', 'Zona', 'Responsable', 'Estado'], l.map(function (t) { return '<tr><td ' + td + '>' + fmt(t.fecha) + (atrasada(t) ? ' <b style="color:#B3261E">atrasada</b>' : '') + '</td><td ' + td + '>' + e(t.tarea) + '</td><td ' + td + '>' + e(t.zona) + '</td><td ' + td + '>' + e(t.responsable || 'Sin responsable') + '</td><td ' + td + '>' + e(t.estado) + (t.motivo ? ' · ' + e(t.motivo) : '') + '</td></tr>'; }));
+    });
+  }
+  html += '<p style="color:#555;font-size:8pt;margin-top:24px">GLYFOS © · glyfosfestival@gmail.com · Generado por ' + e(yo.nombre || yo.correo) + ' el ' + fmt(hoyIso) + '</p></body></html>';
+  const nombre = 'Reporte ' + titulos[tipo] + (area ? ' · ' + area : '') + ' · ' + Utilities.formatDate(hoy, 'America/Caracas', 'yyyy-MM-dd HHmm') + '.pdf';
+  const madre = carpetaDeConfig_('07 Registro');
+  const it = madre.getFoldersByName('Reportes');
+  const carpeta = it.hasNext() ? it.next() : madre.createFolder('Reportes');
+  const pdf = carpeta.createFile(Utilities.newBlob(html, 'text/html', 'x.html').getAs('application/pdf').setName(nombre));
+  if (yo.nivel !== NIVEL_DIRECCION) { try { pdf.addViewer(yo.correo); } catch (err) {} }
+  return { url: pdf.getUrl(), nombre: nombre };
+}
+
+/* ───── Tasas del día ───── */
+
+function hojaTasas_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let h = ss.getSheetByName('Tasas');
+  if (!h) {
+    h = ss.insertSheet('Tasas');
+    h.getRange(1, 1, 1, 6).setValues([['Fecha', 'Dólar BCV', 'Euro BCV', 'USDT Binance', 'Fuente', 'Corregida por']]).setFontWeight('bold');
+    h.setFrozenRows(1);
+  }
+  return h;
+}
+
+function tasasHoy(token) {
+  const yo = sesion_(token);
+  const h = hojaTasas_(), n = h.getLastRow() - 1;
+  const filas = n > 0 ? h.getRange(2, 1, n, 6).getValues().filter(function (f) { return f[0]; }) : [];
+  const ultimo = function (col) {
+    for (let i = filas.length - 1; i >= 0; i--) if (Number(filas[i][col]) > 0) return { valor: Number(filas[i][col]), fecha: filas[i][0] instanceof Date ? Utilities.formatDate(filas[i][0], 'America/Caracas', 'dd/MM/yyyy') : String(filas[i][0]), fuente: filas[i][4] };
+    return null;
+  };
+  return { bcv: ultimo(1), euro: ultimo(2), usdt: ultimo(3), puedeCorregir: yo.nivel === NIVEL_DIRECCION };
+}
+
+function corregirTasas(token, d) {
+  const yo = soloDireccion_(sesion_(token));
+  const num = function (x) { const v = Number(String(x || '').replace(/\./g, '').replace(',', '.')); return v > 0 ? v : ''; };
+  const fila = [new Date(), num(d.bcv), num(d.euro), num(d.usdt), 'Manual', yo.nombre || yo.correo];
+  if (!fila[1] && !fila[2] && !fila[3]) throw new Error('Escribe al menos una tasa.');
+  hojaTasas_().appendRow(fila);
+  return tasasHoy(token);
+}
+
+/** Lo corre el activador cada mañana. */
+function actualizarTasas() {
+  let bcv = '', euro = '', usdt = '';
+  try {
+    const html = UrlFetchApp.fetch('https://www.bcv.org.ve/', { validateHttpsCertificates: false, muteHttpExceptions: true }).getContentText();
+    const leer = function (id) { const m = html.match(new RegExp('id="' + id + '"[\\s\\S]*?<strong>\\s*([\\d.,]+)\\s*</strong>')); return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : ''; };
+    bcv = leer('dolar'); euro = leer('euro');
+  } catch (e) { console.warn('BCV: ' + e.message); }
+  try {
+    const r = UrlFetchApp.fetch('https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ asset: 'USDT', fiat: 'VES', tradeType: 'BUY', page: 1, rows: 10, payTypes: [], publisherType: null })
+    });
+    const precios = (JSON.parse(r.getContentText()).data || []).map(function (x) { return Number(x.adv.price); }).filter(function (x) { return x > 0; });
+    if (precios.length) usdt = Math.round(precios.reduce(function (a, b) { return a + b; }, 0) / precios.length * 100) / 100;
+  } catch (e) { console.warn('Binance: ' + e.message); }
+  if (bcv || euro || usdt) hojaTasas_().appendRow([new Date(), bcv, euro, usdt, 'Automática', '']);
+  return [bcv, euro, usdt].join(' · ');
+}
+
+/** Ejecutar una vez: activador diario a las 8 a. m. y primera carga. */
+function crearActivadorTasas() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'actualizarTasas') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('actualizarTasas').timeBased().everyDays(1).atHour(8).inTimezone('America/Caracas').create();
+  const h = hojaTasas_();
+  if (h.getLastRow() < 2) h.appendRow([new Date('2026-12-23T12:00:00'), 1092.31, '', '', 'Desembolso 1', 'Isis']);
+  return actualizarTasas();
 }
