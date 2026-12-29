@@ -248,6 +248,8 @@
   .alerta, .ok, .muestra { border-radius:0; }
   .barra i, .etapas b, .b8 i, .barra10 i, .presu { border-radius:0; }
   .etapas .si b, .b8 i.si, .barra10 i.si { background:#FF4800; }
+  .barra i, .etapas b, .b8 i, .barra10 i, .presu { background:#E2E2E2; }
+  .tf, .req, .chk, .acciones, .com, .act { border-top-color:#D9D9D9; }
   .tf .t.abrir:hover { color:#000; text-decoration-color:#FF4800; text-decoration-thickness:2px; }
   .av { background:#000; }
   .art .foto { border-radius:0; }
@@ -552,7 +554,7 @@ async function verInicio() {
         <div class="d" style="font-size:12px;color:var(--gris)">Faltan ${dias} días · fachadas desde el 22 feb, calle desde el 1 mar</div></div>
       <div class="caja" style="padding-bottom:14px;gap:10px"><div class="cab"><span>Presupuesto · ${usd(pres)} USD</span></div>
         <div class="presu"><span style="width:${pres ? pag / pres * 100 : 0}%;background:var(--tinta)"></span><span style="width:${pres ? porPagar / pres * 100 : 0}%;background:#FF4800"></span></div>
-        <div class="tres"><div><div class="sub" style="font-size:12px">■ Pagado</div><b>${usd(pag)}</b></div><div><div class="sub" style="font-size:12px;color:#3FA3A3">■ Por pagar</div><b>${usd(porPagar)}</b></div><div><div class="sub" style="font-size:12px">Libre</div><b>${usd(pres - com)}</b></div></div>
+        <div class="tres"><div><div class="sub" style="font-size:12px">■ Pagado</div><b>${usd(pag)}</b></div><div><div class="sub" style="font-size:12px;color:#FF4800">■ Por pagar</div><b>${usd(porPagar)}</b></div><div><div class="sub" style="font-size:12px">Libre</div><b>${usd(pres - com)}</b></div></div>
         <div class="sub" style="font-size:12px">Comprometido = pagado + por pagar (${usd(com)}). Libre = lo que aún no tiene acuerdo.${R.porRepartir ? ' Sin partida asignada: ' + usd(R.porRepartir) + '.' : ''}</div></div>
       ${R.acuerdosSinConfirmar ? `<button class="tarjeta click" data-ir="acuerdos"><div class="fila"><span class="titulo">Acuerdos sin confirmar</span><span class="chip Enviado">${R.acuerdosSinConfirmar}</span></div></button>` : ''}`;
   } else if (esJefe()) {
@@ -1153,7 +1155,7 @@ function dibMuro(etapa, tipo) {
   const fondo = etapa >= 4 ? '<rect x="22" y="12" width="132" height="' + (h - 22) + '" fill="#FF4800"/><circle cx="88" cy="' + (h / 2) + '" r="14" fill="#F2B33D"/><path d="M22 ' + (h - 24) + ' q33 -20 66 0 t66 0 v14 h-132z" fill="#E86A5C"/>'
     : etapa >= 2 ? '<path d="M30 ' + (h - 20) + ' q29 -40 58 0 t58 0" stroke="#FF4800" stroke-width="2" fill="none"/>'
     : etapa >= 1 ? '<path d="M40 ' + (h - 20) + ' q24 -40 48 0 t48 0" stroke="#3D3832" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/>' : '';
-  return `<svg viewBox="0 0 ${w} ${h}"><rect x="18" y="8" width="140" height="${h - 14}" fill="#ECE8E2" stroke="#C9C1B6"/>${fondo}<line x1="4" y1="${h - 6}" x2="172" y2="${h - 6}" stroke="#C9C1B6" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}"><rect x="18" y="8" width="140" height="${h - 14}" fill="#E6E6E6" stroke="#000"/>${fondo}<line x1="4" y1="${h - 6}" x2="172" y2="${h - 6}" stroke="#000" stroke-width="2"/></svg>`;
 }
 function cuenta(m, camino) {
   const t = m.tareas.filter(x => x.camino === camino);
@@ -1532,7 +1534,7 @@ function verPresupuesto() {
   app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + `<main>
     <div class="caja" style="padding-bottom:14px;gap:10px"><div class="cab"><span>Aprobado · ${usd(pres)} USD</span></div>
       <div class="presu"><span style="width:${pres ? pag / pres * 100 : 0}%;background:var(--tinta)"></span><span style="width:${pres ? porPagar / pres * 100 : 0}%;background:#FF4800"></span></div>
-      <div class="tres"><div><div class="sub" style="font-size:12px">■ Pagado</div><b>${usd(pag)}</b></div><div><div class="sub" style="font-size:12px;color:#3FA3A3">■ Por pagar</div><b>${usd(porPagar)}</b></div><div><div class="sub" style="font-size:12px">Libre</div><b>${usd(pres - com)}</b></div></div>
+      <div class="tres"><div><div class="sub" style="font-size:12px">■ Pagado</div><b>${usd(pag)}</b></div><div><div class="sub" style="font-size:12px;color:#FF4800">■ Por pagar</div><b>${usd(porPagar)}</b></div><div><div class="sub" style="font-size:12px">Libre</div><b>${usd(pres - com)}</b></div></div>
       <div class="sub" style="font-size:12px">Comprometido = pagado + por pagar (${usd(com)}). Libre = lo que aún no tiene acuerdo.${R.porRepartir ? ' Sin partida asignada: ' + usd(R.porRepartir) + '.' : ''}</div></div>
     <a class="boton linea" style="display:flex;align-items:center;justify-content:center;text-decoration:none;height:44px;font-size:14px" target="_blank" href="https://docs.google.com/spreadsheets/d/12oMjvzBvniNCN0V8VWFfW2ewxik45y3nnXgydsTqB9Y/edit#gid=3">Abrir partidas y desembolsos en el sheet</a>
   </main>`;
