@@ -194,7 +194,7 @@ function perfilesPorNombre_() {
       const nombre = v('Nombre artístico');
       if (!nombre) return;
       out[nombre.toLowerCase()] = { ciudad: (v('Ciudad y país donde vives') || [v('Ciudad'), v('Estado'), v('País donde vives')].filter(String).join(', ')), bioCorta: v('Biografía corta'),
-        redes: v('Instagram') || v('Otra red social'), autorizacion: v('Autorización de uso'),
+        redes: v('Instagram') || v('Otra red social'), autorizacion: v('Autorización de uso'), interes: v('¿Te interesa participar en GLYFOS?'),
         fotos: iFotos >= 0 && String(f[iFotos] || '').trim() ? String(f[iFotos]).split(',').length : 0 };
     });
   } catch (e) {}
