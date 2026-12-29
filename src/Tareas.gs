@@ -184,7 +184,7 @@ function listarPerfiles(token) {
   const perfiles = filas.filter(function (f) { return f[col('Nombre artístico')]; }).map(function (f) {
     const v = function (nombre) { const i = col(nombre); return i >= 0 ? String(f[i] || '').trim() : ''; };
     const p = {
-      nombre: v('Nombre artístico'), correo: v('Correo'), ciudad: v('Ciudad y país donde vives'),
+      nombre: v('Nombre artístico'), correo: v('Correo'), ciudad: (v('Ciudad y país donde vives') || [v('Ciudad'), v('Estado'), v('País donde vives')].filter(String).join(', ')),
       bioCorta: v('Biografía corta'), bioLarga: v('Biografía larga (opcional)'),
       instagram: v('Instagram'), otraRed: v('Otra red social'), web: v('Página web'),
       prensa: v('Contacto para prensa (si es otra persona)'), autorizacion: v('Autorización de uso'),

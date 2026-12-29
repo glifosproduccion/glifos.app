@@ -193,7 +193,7 @@ function perfilesPorNombre_() {
       const v = function (x) { return i(x) >= 0 ? String(f[i(x)] || '').trim() : ''; };
       const nombre = v('Nombre artístico');
       if (!nombre) return;
-      out[nombre.toLowerCase()] = { ciudad: v('Ciudad y país donde vives'), bioCorta: v('Biografía corta'),
+      out[nombre.toLowerCase()] = { ciudad: (v('Ciudad y país donde vives') || [v('Ciudad'), v('Estado'), v('País donde vives')].filter(String).join(', ')), bioCorta: v('Biografía corta'),
         redes: v('Instagram') || v('Otra red social'), autorizacion: v('Autorización de uso'),
         fotos: iFotos >= 0 && String(f[iFotos] || '').trim() ? String(f[iFotos]).split(',').length : 0 };
     });
@@ -234,13 +234,13 @@ function htmlCarta_(nombre, ciudad, fecha) {
     '</style></head><body><div class="marca">GLYFOS</div>' +
     '<p>' + e(fecha) + '</p>' +
     '<p><b>' + e(nombre) + '</b>' + (ciudad ? '<br>' + e(ciudad) : '') + '</p>' +
-    '<p><b>Asunto: Invitación a participar en GLYFOS</b></p>' +
-    '<p>Estimado/a ' + e(nombre) + ':</p>' +
-    '<p>Nos complace invitarle a participar como artista en GLYFOS, un festival de arte urbano que se realizará en Caracas, Venezuela, del 5 al 7 de marzo de 2027.</p>' +
-    '<p>El festival reúne a artistas nacionales e internacionales para intervenir fachadas y muros de la ciudad, y su obra es parte de lo que queremos mostrar en esta edición.</p>' +
-    '<p>Muy pronto nos pondremos en contacto con usted para compartirle los detalles de su participación.</p>' +
-    '<p>Será un gusto contar con su obra en Caracas.</p>' +
-    '<p style="margin-top:28px">Atentamente,</p><p style="margin-top:36px"><b>GLYFOS</b></p></body></html>';
+    '<p><b>Asunto: Te invitamos a GLYFOS</b></p>' +
+    '<p>Hola, ' + e(nombre) + ':</p>' +
+    '<p>Queremos invitarte a ser parte de GLYFOS, un festival de Graffiti y Muralismo que tomará las calles de Caracas del 5 al 7 de marzo de 2027.</p>' +
+    '<p>Durante esos días, escritores y muralistas nacionales e internacionales van a pintar fachadas y muros de la ciudad, y queremos que tu pieza esté entre ellas.</p>' +
+    '<p>Muy pronto te escribiremos con todos los detalles de tu participación.</p>' +
+    '<p>Será un gusto tenerte pintando con nosotros en Caracas.</p>' +
+    '<p style="margin-top:28px">Atentamente,</p><p style="margin-top:36px"><b>GLYFOS</b></p><p style="margin-top:40px;font-size:9pt;color:#444">GLYFOS · glyfosfestival@gmail.com</p></body></html>';
 }
 
 /** Exporta la carta de invitación en PDF. ids vacío = todas. No se envía por correo. */
@@ -302,4 +302,108 @@ function comentarTarea(token, id, d, archivo) {
   if (archivo && archivo.base64) enlace = guardarArchivo_(archivo, '05 Zonas', t.zona || ZONA_GENERAL, 'Adjunto ' + (t.codigo || t.id));
   conBloqueo_(function () { hoja_('Comentarios').appendRow([id, new Date(), yo.correo, yo.nombre, tipo, texto, enlace]); });
   return { ok: true };
+}
+
+// ===== Correo automático al artista cuando envía el formulario =====
+// Se activa con un activador "Al enviar formulario" de la hoja GF_Operación.
+function alResponderFormulario(e) {
+  try {
+    var v = (e && e.namedValues) || {};
+    var correo = String((v['Correo'] || [''])[0]).trim();
+    var nombre = String((v['Nombre artístico'] || [''])[0]).trim();
+    if (!correo || correo.indexOf('@') < 0) return;
+    var banner = 'https://glifosproduccion.github.io/glifos.app/docs/marca/banner-formulario.png';
+    var saludo = nombre ? 'Hola, ' + nombre + ':' : 'Hola:';
+    var p = 'margin:0 0 14px;font:15px/1.55 Arial,Helvetica,sans-serif;color:#111';
+    var html =
+      '<div style="max-width:600px;margin:0 auto">' +
+      '<img src="' + banner + '" alt="GLYFOS" style="width:100%;display:block;margin-bottom:24px">' +
+      '<p style="' + p + '">' + saludo + '</p>' +
+      '<p style="' + p + '">Gracias por completar el formulario. Ya recibimos tu información.</p>' +
+      '<p style="' + p + '">La coordinación de talentos de GLYFOS va a revisar tu perfil y muy pronto te contactará con los detalles de tu participación.</p>' +
+      '<p style="' + p + '">Si tienes alguna duda, puedes responder este correo o escribirnos a glyfosfestival@gmail.com.</p>' +
+      '<p style="' + p + '">Atentamente,<br><b>GLYFOS</b></p>' +
+      '</div>';
+    var texto = saludo + '\n\nGracias por completar el formulario. Ya recibimos tu información.\n\n' +
+      'La coordinación de talentos de GLYFOS va a revisar tu perfil y muy pronto te contactará con los detalles de tu participación.\n\n' +
+      'Si tienes alguna duda, puedes responder este correo o escribirnos a glyfosfestival@gmail.com.\n\nAtentamente,\nGLYFOS';
+    MailApp.sendEmail({
+      to: correo,
+      subject: 'Recibimos tu información · GLYFOS',
+      body: texto,
+      htmlBody: html,
+      name: 'GLYFOS',
+      replyTo: 'glyfosfestival@gmail.com'
+    });
+  } catch (err) {
+    console.error('alResponderFormulario: ' + err);
+  }
+}
+
+// Ejecutar UNA vez desde el editor para crear el activador.
+function crearActivadorFormulario() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'alResponderFormulario') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('alResponderFormulario')
+    .forSpreadsheet('12oMjvzBvniNCN0V8VWFfW2ewxik45y3nnXgydsTqB9Y')
+    .onFormSubmit().create();
+}
+
+// ===== Rehace el formulario de perfil de artista (ejecutar una vez) =====
+function rehacerFormularioArtistas() {
+  var form = FormApp.openById('157h77zgaJoJbY17pagPrE7B3PaxH56blBNQ12xsZ-Qw');
+  var porTitulo = function (t) { return form.getItems().filter(function (x) { return x.getTitle() === t; })[0]; };
+  if (porTitulo('Nombre y apellido')) throw new Error('El formulario ya fue actualizado.');
+  var viejo = porTitulo('Ciudad y país donde vives');
+  if (viejo) form.deleteItem(viejo);
+
+  var paises = ['Venezuela','Afganistán','Albania','Alemania','Andorra','Angola','Antigua y Barbuda','Arabia Saudita','Argelia','Argentina','Armenia','Aruba','Australia','Austria','Azerbaiyán','Bahamas','Bangladés','Barbados','Baréin','Bélgica','Belice','Benín','Bielorrusia','Bolivia','Bosnia y Herzegovina','Botsuana','Brasil','Brunéi','Bulgaria','Burkina Faso','Burundi','Bután','Cabo Verde','Camboya','Camerún','Canadá','Catar','Chad','Chile','China','Chipre','Colombia','Comoras','Corea del Norte','Corea del Sur','Costa de Marfil','Costa Rica','Croacia','Cuba','Curazao','Dinamarca','Dominica','Ecuador','Egipto','El Salvador','Emiratos Árabes Unidos','Eritrea','Eslovaquia','Eslovenia','España','Estados Unidos','Estonia','Esuatini','Etiopía','Filipinas','Finlandia','Fiyi','Francia','Gabón','Gambia','Georgia','Ghana','Granada','Grecia','Guatemala','Guinea','Guinea Ecuatorial','Guinea-Bisáu','Guyana','Haití','Honduras','Hungría','India','Indonesia','Irak','Irán','Irlanda','Islandia','Islas Marshall','Islas Salomón','Israel','Italia','Jamaica','Japón','Jordania','Kazajistán','Kenia','Kirguistán','Kiribati','Kuwait','Laos','Lesoto','Letonia','Líbano','Liberia','Libia','Liechtenstein','Lituania','Luxemburgo','Macedonia del Norte','Madagascar','Malasia','Malaui','Maldivas','Malí','Malta','Marruecos','Mauricio','Mauritania','México','Micronesia','Moldavia','Mónaco','Mongolia','Montenegro','Mozambique','Myanmar','Namibia','Nauru','Nepal','Nicaragua','Níger','Nigeria','Noruega','Nueva Zelanda','Omán','Países Bajos','Pakistán','Palaos','Palestina','Panamá','Papúa Nueva Guinea','Paraguay','Perú','Polonia','Portugal','Puerto Rico','Reino Unido','República Centroafricana','República Checa','República del Congo','República Democrática del Congo','República Dominicana','Ruanda','Rumania','Rusia','Samoa','San Cristóbal y Nieves','San Marino','San Vicente y las Granadinas','Santa Lucía','Santo Tomé y Príncipe','Senegal','Serbia','Seychelles','Sierra Leona','Singapur','Siria','Somalia','Sri Lanka','Sudáfrica','Sudán','Sudán del Sur','Suecia','Suiza','Surinam','Tailandia','Taiwán','Tanzania','Tayikistán','Timor Oriental','Togo','Tonga','Trinidad y Tobago','Túnez','Turkmenistán','Turquía','Tuvalu','Ucrania','Uganda','Uruguay','Uzbekistán','Vanuatu','Vietnam','Yemen','Yibuti','Zambia','Zimbabue'];
+  var estados = ['Amazonas','Anzoátegui','Apure','Aragua','Barinas','Bolívar','Carabobo','Cojedes','Delta Amacuro','Distrito Capital','Falcón','Guárico','La Guaira','Lara','Mérida','Miranda','Monagas','Nueva Esparta','Portuguesa','Sucre','Táchira','Trujillo','Yaracuy','Zulia'];
+
+  // Parte 1 · Quién eres
+  var nomApe = form.addTextItem().setTitle('Nombre y apellido').setHelpText('Tu nombre legal. Lo usamos para la carta y los acuerdos.').setRequired(true);
+  var wsp = form.addTextItem().setTitle('WhatsApp').setHelpText('Con código de país. Ejemplo: +58 412 1234567').setRequired(true);
+  var crew = form.addMultipleChoiceItem().setTitle('¿Participas como parte de un crew?').setRequired(true);
+  // Parte 2 · Tu crew
+  var pCrew = form.addPageBreakItem().setTitle('Tu crew')
+    .setHelpText('Tú serás el único contacto del crew con GLYFOS. Te escribiremos a ti al correo y al WhatsApp que pusiste.');
+  var crewNom = form.addTextItem().setTitle('Nombre del crew').setRequired(true);
+  var crewInt = form.addParagraphTextItem().setTitle('Integrantes del crew')
+    .setHelpText('Escribe a cada integrante en una línea: nombre artístico, nombre y apellido. Ejemplo: Krime, Juan Pérez').setRequired(true);
+  // Parte 3 · Dónde vives
+  var pDonde = form.addPageBreakItem().setTitle('Dónde vives');
+  var pais = form.addListItem().setTitle('País donde vives').setRequired(true);
+  var ciudad = form.addTextItem().setTitle('Ciudad').setRequired(true);
+  var pEstado = form.addPageBreakItem().setTitle('Estado').setHelpText('Solo para quienes viven en Venezuela.');
+  var estado = form.addListItem().setTitle('Estado').setChoiceValues(estados).setRequired(true);
+  // Parte 4 · Tu trabajo
+  var pTrabajo = form.addPageBreakItem().setTitle('Tu trabajo');
+  var disc = form.addMultipleChoiceItem().setTitle('Disciplina').setChoiceValues(['Graffiti', 'Muralismo', 'Ambos']).setRequired(true);
+  var anos = form.addTextItem().setTitle('Años pintando').setRequired(true)
+    .setValidation(FormApp.createTextValidation().requireNumber().setHelpText('Escribe solo el número.').build());
+  var altura = form.addMultipleChoiceItem().setTitle('¿Has pintado en altura, con grúa o andamio?').setChoiceValues(['Sí', 'No']).setRequired(true);
+  // Parte 5 · Para la producción
+  var pProd = form.addPageBreakItem().setTitle('Para la producción');
+  var talla = form.addMultipleChoiceItem().setTitle('Talla de camiseta').setChoiceValues(['XS', 'S', 'M', 'L', 'XL', 'XXL']).setRequired(true);
+  var comida = form.addTextItem().setTitle('Restricciones de comida (opcional)').setHelpText('Por ejemplo: vegetariano, sin gluten. Déjalo vacío si no tienes.');
+
+  // Saltos
+  crew.setChoices([crew.createChoice('Sí', pCrew), crew.createChoice('No', pDonde)]);
+  pais.setChoices(paises.map(function (p) { return p === 'Venezuela' ? pais.createChoice(p, pEstado) : pais.createChoice(p, pTrabajo); }));
+
+  // Fotos: 1 tuya y 3 de tus piezas
+  var fotos = form.getItems().filter(function (x) { return /foto/i.test(x.getTitle()); })[0];
+  if (fotos) fotos.setHelpText('Sube 4 fotos en buena calidad: 1 tuya y 3 de tus piezas.');
+
+  // Orden final
+  var orden = [porTitulo('Nombre artístico'), nomApe, porTitulo('Correo'), wsp, crew,
+    pCrew, crewNom, crewInt,
+    pDonde, pais, ciudad,
+    pEstado, estado,
+    pTrabajo, disc, anos, altura, porTitulo('Biografía corta'), porTitulo('Biografía larga (opcional)'),
+    porTitulo('Instagram'), porTitulo('Otra red social'), porTitulo('Página web'), fotos,
+    pProd, talla, comida, porTitulo('Contacto para prensa (si es otra persona)'), porTitulo('Autorización de uso')];
+  orden.forEach(function (it, i) { if (it) form.moveItem(it.getIndex(), i); });
+  return form.getItems().map(function (x) { return x.getIndex() + ' ' + x.getTitle(); }).join('\n');
 }
