@@ -88,8 +88,7 @@ function crearAcuerdo(token, d) {
   if (!d.partida) throw new Error('Elige la partida del presupuesto.');
   const monto = Number(d.monto);
   if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
-  if (!d.fecha2 || !d.fecha3) throw new Error('Pon las fechas de la cuota 2 y la cuota 3.');
-  if (d.fecha3 < d.fecha2) throw new Error('La cuota 3 no puede ir antes que la cuota 2.');
+  const plan = validarPlan_(d);
 
   const abierto = leerAcuerdos_().filter(function (a) { return a.correo === correo && a.estado === 'Enviado'; })[0];
   if (abierto) throw new Error('Esta persona ya tiene un acuerdo enviado sin confirmar (' + abierto.id + '). Anúlalo o reenvíalo.');
@@ -112,8 +111,8 @@ function crearAcuerdo(token, d) {
   fila[A.CLAVE - 1] = clave;
   conBloqueo_(function () { hoja_('Acuerdos').appendRow(fila); });
 
-  // Fechas propuestas de las cuotas 2 y 3, guardadas hasta que la persona confirme.
-  PropertiesService.getScriptProperties().setProperty('fechas_' + id, JSON.stringify([d.fecha2, d.fecha3]));
+  // Plan de cuotas (porcentajes y fechas), guardado hasta que la persona confirme.
+  PropertiesService.getScriptProperties().setProperty('plan_' + id, JSON.stringify(plan));
 
   enviarAcuerdo_(id);
   return { ok: true, id: id, enlace: enlaceAcuerdo_(clave), creadoPor: yo.correo };
@@ -143,12 +142,13 @@ function enviarAcuerdo_(id) {
   const enlace = enlaceAcuerdo_(a.clave);
   MailApp.sendEmail({
     to: a.correo,
-    subject: 'Glifos · Tu acuerdo de pago',
-    name: 'Glifos · Producción',
+    subject: 'GLYFOS · Tu acuerdo de pago',
+    name: 'GLYFOS · Producción',
+    replyTo: 'glyfosfestival@gmail.com',
     body: 'Hola, ' + a.nombre + '.\n\n' +
-      'Te enviamos el acuerdo de pago por tu participación en Glifos como ' + a.cargo + ', por ' + a.monto + ' USD en tres cuotas.\n\n' +
+      'Te enviamos el acuerdo de pago por tu participación en GLYFOS como ' + a.cargo + ', por ' + a.monto + ' USD en ' + textoCuotas_(planAcuerdo_(a).length) + '.\n\n' +
       'Revísalo y confírmalo aquí:\n' + enlace + '\n\n' +
-      'Al confirmarlo tendrás acceso a la plataforma de producción con este correo.\n\nGlifos · Producción'
+      'Al confirmarlo tendrás acceso a la plataforma de producción con este correo.\n\nGLYFOS · Producción'
   });
 }
 
@@ -159,12 +159,12 @@ function datosAcuerdoPublico_(clave) {
   const a = acuerdoPorClave_(clave);
   if (!a) return { error: 'Este enlace no es válido. Escribe a la producción para que te envíen uno nuevo.' };
   if (a.estado === 'Anulado') return { error: 'Este acuerdo fue anulado. Escribe a la producción.' };
-  const fechas = fechasAcuerdo_(a);
+  const plan = planAcuerdo_(a);
   return {
     estado: a.estado, nombre: a.nombre, correo: a.correo, cargo: a.cargo, area: a.area, monto: a.monto,
     alcance: a.alcance, id: a.id,
-    cuotas: CUOTAS.map(function (c, i) {
-      return { n: c.n, pct: Math.round(c.pct * 100), monto: montoCuota_(a.monto, i), cuando: c.cuando, fecha: fechas[i] || '' };
+    cuotas: plan.map(function (c, i) {
+      return { n: i + 1, pct: Math.round(c.pct * 100), monto: montoPlan_(a.monto, plan)[i], cuando: c.cuando, fecha: c.fecha || '' };
     }),
     texto: textoAcuerdo_(), metodos: METODOS_SOLICITUD, documentos: TIPOS_DOCUMENTO,
     confirmado: a.confirmado
@@ -182,7 +182,7 @@ function confirmarAcuerdo(clave, d, archivo) {
   if (!d.aceptaCondiciones || !d.aceptaConfidencialidad) throw new Error('Para confirmar, acepta las condiciones y la confidencialidad.');
 
   const ahora = new Date();
-  const fechas = fechasAcuerdo_(a);
+  const plan = planAcuerdo_(a), montos = montoPlan_(a.monto, plan);
 
   // Carpeta de la persona
   const carpeta = carpetaDeConfig_('03 Acuerdos de pago').createFolder(a.nombre + ' · ' + a.id);
@@ -197,9 +197,9 @@ function confirmarAcuerdo(clave, d, archivo) {
     id: a.id, nombre: a.nombre, correo: a.correo, cargo: a.cargo, area: a.area, monto: a.monto, alcance: a.alcance,
     documento: d.tipoDoc + ' ' + String(d.numeroDoc).trim(), metodo: d.metodo, datosPago: String(d.datosPago || '').trim(),
     fecha: Utilities.formatDate(ahora, 'America/Caracas', 'dd/MM/yyyy HH:mm'),
-    cuotas: CUOTAS.map(function (c, i) {
-      return { n: c.n, pct: Math.round(c.pct * 100), monto: montoCuota_(a.monto, i), cuando: c.cuando,
-               fecha: i === 0 ? Utilities.formatDate(ahora, 'America/Caracas', 'dd/MM/yyyy') : formatoFecha_(fechas[i]) };
+    cuotas: plan.map(function (c, i) {
+      return { n: i + 1, pct: Math.round(c.pct * 100), monto: montos[i], cuando: c.cuando,
+               fecha: i === 0 ? Utilities.formatDate(ahora, 'America/Caracas', 'dd/MM/yyyy') : formatoFecha_(c.fecha) };
     })
   };
   const pdf = carpeta.createFile(Utilities.newBlob(htmlPdf_(datos), 'text/html', 'x.html')
@@ -219,36 +219,38 @@ function confirmarAcuerdo(clave, d, archivo) {
     // Cuotas y sus solicitudes de pago (la 1 queda aprobada; la 2 y la 3, programadas)
     const categoria = categoriaDePartida_(a.partida);
     const sol = hoja_('Solicitudes'), cuo = hoja_('Cuotas');
-    CUOTAS.forEach(function (c, i) {
-      const idS = 'S-' + a.id.slice(2) + '-' + c.n;
-      const fechaPago = i === 0 ? ahora : new Date(fechas[i] + 'T12:00:00');
+    plan.forEach(function (c, i) {
+      const nC = i + 1;
+      const idS = 'S-' + a.id.slice(2) + '-' + nC;
+      const fechaPago = i === 0 ? ahora : new Date(c.fecha + 'T12:00:00');
       const s = new Array(COLS_SOLICITUD).fill('');
       s[S.ID - 1] = idS; s[S.FECHA - 1] = ahora; s[S.CORREO - 1] = a.correo; s[S.AREA - 1] = a.area;
       s[S.CATEGORIA - 1] = categoria; s[S.ZONA - 1] = a.zona; s[S.ITEM - 1] = a.partida;
-      s[S.DESCRIPCION - 1] = 'Cuota ' + c.n + ' de 3 (' + Math.round(c.pct * 100) + '%) · ' + a.cargo + ' · Acuerdo ' + a.id;
-      s[S.PROVEEDOR - 1] = a.nombre; s[S.MONTO - 1] = montoCuota_(a.monto, i); s[S.NECESARIO - 1] = fechaPago;
+      s[S.DESCRIPCION - 1] = 'Cuota ' + nC + ' de ' + plan.length + ' (' + Math.round(c.pct * 100) + '%) · ' + a.cargo + ' · Acuerdo ' + a.id;
+      s[S.PROVEEDOR - 1] = a.nombre; s[S.MONTO - 1] = montos[i]; s[S.NECESARIO - 1] = fechaPago;
       s[S.FACTURA - 1] = cotizacion; s[S.ESTADO - 1] = i === 0 ? 'Aprobada' : 'Programada';
       s[S.APROBO - 1] = 'Acuerdo ' + a.id; s[S.FECHA_APROB - 1] = ahora;
       s[S.TIPO - 1] = TIPO_CUOTA; s[S.METODO - 1] = d.metodo; s[S.DATOS_PAGO - 1] = datos.datosPago;
       sol.appendRow(s);
-      cuo.appendRow([a.id, c.n, c.pct, fechaPago, montoCuota_(a.monto, i), idS, 'Pendiente', '']);
+      cuo.appendRow([a.id, nC, c.pct, fechaPago, montos[i], idS, 'Pendiente', '']);
     });
 
     darAcceso_(a, carpeta.getUrl());
   });
   PropertiesService.getScriptProperties().deleteProperty('fechas_' + a.id);
+  PropertiesService.getScriptProperties().deleteProperty('plan_' + a.id);
 
   const app = APP_URL;
   MailApp.sendEmail({
-    to: a.correo, name: 'Glifos · Producción',
-    subject: 'Glifos · Acuerdo confirmado',
+    to: a.correo, name: 'GLYFOS · Producción', replyTo: 'glyfosfestival@gmail.com',
+    subject: 'GLYFOS · Acuerdo confirmado',
     body: 'Hola, ' + a.nombre + '.\n\nTu acuerdo de pago quedó confirmado. Te adjuntamos una copia.\n\n' +
-      'Ya puedes entrar a la plataforma de producción con este correo:\n' + app + '\n\nGlifos · Producción',
+      'Ya puedes entrar a la plataforma de producción con este correo:\n' + app + '\n\nGLYFOS · Producción',
     attachments: [pdf.getBlob()]
   });
-  avisar_(correosDireccion_(), 'Glifos · ' + a.nombre + ' confirmó su acuerdo',
+  avisar_(correosDireccion_(), 'GLYFOS · ' + a.nombre + ' confirmó su acuerdo',
     a.nombre + ' (' + a.cargo + ') confirmó el acuerdo ' + a.id + ' por ' + a.monto + ' USD.\n' +
-    'La cuota 1 (' + montoCuota_(a.monto, 0) + ' USD) ya está en Pagar.\nPDF: ' + pdf.getUrl());
+    'La cuota 1 (' + montos[0] + ' USD) ya está en Pagar.\nPDF: ' + pdf.getUrl());
   return { ok: true };
 }
 
@@ -375,10 +377,10 @@ function htmlPdf_(d) {
   const e = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
   return '<html><head><meta charset="utf-8"><style>' +
     'body{font-family:Arial,sans-serif;font-size:11pt;color:#1A1714;line-height:1.5;margin:36px}' +
-    'h1{font-size:20pt;margin:0 0 4px}h2{font-size:12pt;margin:22px 0 6px;color:#0F6E74}' +
+    'h1{font-size:20pt;margin:0 0 4px}h2{font-size:12pt;margin:22px 0 6px;color:#000;border-bottom:2px solid #FF4800;padding-bottom:3px}' +
     'table{border-collapse:collapse;width:100%}td,th{border:1px solid #D6CFC5;padding:6px 8px;text-align:left;font-size:10pt}' +
     '.sub{color:#6F6A64;font-size:10pt}</style></head><body>' +
-    '<h1>Acuerdo de pago · Glifos</h1><div class="sub">' + e(d.id) + ' · Confirmado el ' + e(d.fecha) + '</div>' +
+    '<h1>Acuerdo de pago · GLYFOS</h1><div class="sub">' + e(d.id) + ' · Confirmado el ' + e(d.fecha) + '</div>' +
     '<h2>Datos</h2><table>' +
     '<tr><th>Nombre</th><td>' + e(d.nombre) + '</td></tr><tr><th>Documento</th><td>' + e(d.documento) + '</td></tr>' +
     '<tr><th>Correo</th><td>' + e(d.correo) + '</td></tr><tr><th>Cargo o servicio</th><td>' + e(d.cargo) + ' · ' + e(d.area) + '</td></tr>' +
@@ -390,4 +392,352 @@ function htmlPdf_(d) {
     '</table>' + t.secciones.map(function (x) { return '<h2>' + e(x.t) + '</h2><p>' + e(x.p) + '</p>'; }).join('') +
     '<p>' + e(t.cierre) + '</p><p class="sub">Aceptado en línea por ' + e(d.nombre) + ' (' + e(d.correo) + ') el ' + e(d.fecha) + '.</p>' +
     '</body></html>';
+}
+
+
+/* ═════════════ Ejecutivo · planes de cuotas, pagos, presupuesto e informe ═════════════ */
+try { API_PUBLICA.push('acuerdosPorEnviar', 'pagosResumen', 'presupuestoDatos', 'moverDinero', 'editarPartida', 'editarDesembolso', 'exportarInforme'); } catch (e) {}
+
+/* ───── Plan de cuotas de cada acuerdo ───── */
+
+/** Valida el plan que manda la app: [{pct: 50, cuando, fecha: 'yyyy-MM-dd'}]. Devuelve pct en fracción. */
+function validarPlan_(d) {
+  if (!d.plan) { // forma vieja: 50 · 25 · 25 con fecha2 y fecha3
+    if (!d.fecha2 || !d.fecha3) throw new Error('Pon las fechas de la cuota 2 y la cuota 3.');
+    if (d.fecha3 < d.fecha2) throw new Error('La cuota 3 no puede ir antes que la cuota 2.');
+    return CUOTAS.map(function (c, i) { return { pct: c.pct, cuando: c.cuando, fecha: ['', d.fecha2, d.fecha3][i] }; });
+  }
+  const plan = d.plan;
+  if (!plan.length || plan.length > 12) throw new Error('El acuerdo debe tener entre 1 y 12 cuotas.');
+  let suma = 0, previa = '';
+  const out = plan.map(function (c, i) {
+    const pct = Number(c.pct);
+    if (!(pct > 0)) throw new Error('Cada cuota debe tener un porcentaje mayor que cero.');
+    suma += pct;
+    const fecha = i === 0 ? '' : String(c.fecha || '');
+    if (i > 0 && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new Error('Pon la fecha de la cuota ' + (i + 1) + '.');
+    if (i > 1 && fecha < previa) throw new Error('La cuota ' + (i + 1) + ' no puede ir antes que la anterior.');
+    if (i > 0) previa = fecha;
+    return { pct: pct / 100, cuando: String(c.cuando || (i === 0 ? 'Al confirmar el acuerdo' : 'Fecha estimada')).trim(), fecha: fecha };
+  });
+  if (Math.abs(suma - 100) > 0.01) throw new Error('Los porcentajes de las cuotas deben sumar 100% (ahora suman ' + suma + '%).');
+  return out;
+}
+
+/** Cuotas de un acuerdo: plan guardado, o las de la pestaña Cuotas si ya se confirmó, o el 50 · 25 · 25 viejo. */
+function planAcuerdo_(a) {
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty('plan_' + a.id);
+  if (raw) return JSON.parse(raw);
+  if (a.estado === 'Confirmado') {
+    const h = hoja_('Cuotas'), n = h.getLastRow() - 1;
+    if (n > 0) {
+      const filas = h.getRange(2, 1, n, 5).getValues().filter(function (f) { return f[0] === a.id; })
+        .sort(function (x, y) { return x[1] - y[1]; });
+      if (filas.length) return filas.map(function (f, i) {
+        return { pct: Number(f[2]) || 0, cuando: i === 0 ? 'Al confirmar el acuerdo' : 'Fecha estimada',
+                 fecha: f[3] instanceof Date ? Utilities.formatDate(f[3], 'America/Caracas', 'yyyy-MM-dd') : '' };
+      });
+    }
+  }
+  const f = fechasAcuerdo_(a);
+  return CUOTAS.map(function (c, i) { return { pct: c.pct, cuando: c.cuando, fecha: f[i] || '' }; });
+}
+
+function montoPlan_(total, plan) {
+  let resto = Math.round(total * 100);
+  return plan.map(function (c, i) {
+    if (i === plan.length - 1) return resto / 100;
+    const m = Math.round(total * c.pct * 100);
+    resto -= m;
+    return m / 100;
+  });
+}
+
+function textoCuotas_(n) {
+  const p = ['', 'un solo pago', 'dos cuotas', 'tres cuotas', 'cuatro cuotas', 'cinco cuotas', 'seis cuotas'];
+  return p[n] || n + ' cuotas';
+}
+
+/** Plan sugerido a partir de la condición de pago escrita en Partidas. */
+function planSugerido_(cond) {
+  const c = String(cond || '').toLowerCase();
+  const hoy = new Date();
+  const iso = function (d) { return Utilities.formatDate(d, 'America/Caracas', 'yyyy-MM-dd'); };
+  const meses = c.match(/(\d+)\s*mes/);
+  if (meses && Number(meses[1]) >= 2 && Number(meses[1]) <= 12 && !/bono/.test(c)) {
+    const n = Number(meses[1]), base = Math.floor(10000 / n) / 100;
+    return Array.from({ length: n }, function (_, i) {
+      const d = new Date(hoy.getFullYear(), hoy.getMonth() + i, 15);
+      return { pct: i === n - 1 ? Math.round((100 - base * (n - 1)) * 100) / 100 : base, cuando: i === 0 ? 'Mes 1 · al confirmar' : 'Mes ' + (i + 1), fecha: i === 0 ? '' : iso(d) };
+    });
+  }
+  if (/50\s*%[^0-9]*50\s*%|50\s*\/\s*50/.test(c)) return [{ pct: 50, cuando: 'Anticipo · al confirmar', fecha: '' }, { pct: 50, cuando: 'Contra entrega', fecha: '2027-03-10' }];
+  if (/60\s*%/.test(c)) return [{ pct: 60, cuando: 'Anticipo · al confirmar', fecha: '' }, { pct: 40, cuando: 'Contra entrega', fecha: '2027-03-10' }];
+  return [{ pct: 50, cuando: 'Al confirmar el acuerdo', fecha: '' }, { pct: 25, cuando: 'A mitad del trabajo', fecha: '2027-02-01' }, { pct: 25, cuando: 'Al terminar el trabajo', fecha: '2027-03-10' }];
+}
+
+/* ───── Acuerdos por enviar (salen de Partidas) ───── */
+
+function leerPartidas_() {
+  return hoja_('Partidas').getRange(5, 1, 33, 16).getValues().map(function (f, i) {
+    return { fila: i + 5, id: f[0], grupo: f[1], categoria: f[2], responsable: f[3], concepto: f[4], proveedor: f[5],
+             presupuesto: Number(f[6]) || 0, comprometido: Number(f[7]) || 0, pagado: Number(f[8]) || 0,
+             libre: Number(f[10]) || 0, condicion: f[11], nombre: f[14] };
+  }).filter(function (p) { return p.id; });
+}
+
+function acuerdosPorEnviar(token) {
+  soloDireccion_(sesion_(token));
+  const tienen = {};
+  leerAcuerdos_().forEach(function (a) { if (a.estado !== 'Anulado') tienen[a.partida] = true; });
+  return leerPartidas_().filter(function (p) { return p.comprometido > 0 && p.nombre && !tienen[p.nombre]; })
+    .map(function (p) {
+      return { id: p.id, grupo: p.grupo, categoria: p.categoria, concepto: p.concepto, proveedor: p.proveedor,
+               monto: p.comprometido, condicion: p.condicion, partida: p.nombre, plan: planSugerido_(p.condicion) };
+    });
+}
+
+/* ───── Pagos ───── */
+
+function pagosResumen(token) {
+  soloDireccion_(sesion_(token));
+  activarCuotasDelDia_();
+  const h = hoja_('Solicitudes'), n = h.getLastRow() - 1;
+  const crudo = n > 0 ? h.getRange(2, 1, n, COLS_SOLICITUD).getValues().filter(function (f) { return f[0]; }) : [];
+  const cat = mapaCategorias_();
+  const hoy = new Date(), en30 = new Date(hoy.getTime() + 30 * 864e5);
+  const lista = crudo.map(function (f) {
+    const s = filaASolicitud_(f);
+    s.iso = f[S.NECESARIO - 1] instanceof Date ? Utilities.formatDate(f[S.NECESARIO - 1], 'America/Caracas', 'yyyy-MM-dd') : '';
+    s.fechaObj = f[S.NECESARIO - 1] instanceof Date ? f[S.NECESARIO - 1] : null;
+    return s;
+  });
+  const porAprobar = lista.filter(function (s) { return s.estado === 'Solicitada'; })
+    .map(function (s) { s.categoriaInfo = cat[s.categoria] || null; return s; });
+  const porPagarL = lista.filter(function (s) { return s.estado === 'Aprobada'; });
+  const programadas = lista.filter(function (s) { return s.estado === 'Programada'; }).sort(function (a, b) { return a.iso < b.iso ? -1 : 1; });
+  const proximos = programadas.filter(function (s) { return s.fechaObj && s.fechaObj <= en30; });
+  const historial = leerPagos_().reverse();
+  const des = leerDesembolsos_();
+  const recibido = des.reduce(function (t, d) { return t + (Number(d.recibido) || 0); }, 0);
+  const pagado = historial.reduce(function (t, p) { return t + p.monto; }, 0);
+  const limpiar = function (s) { delete s.fechaObj; return s; };
+  return {
+    recibido: recibido, pagado: pagado, caja: recibido - pagado,
+    porAprobar: porAprobar.map(limpiar), porPagar: porPagarL.map(limpiar), programadas: programadas.map(limpiar),
+    totalPorPagar: porPagarL.reduce(function (t, s) { return t + s.monto; }, 0),
+    totalProximos: proximos.reduce(function (t, s) { return t + s.monto; }, 0), nProximos: proximos.length,
+    historial: historial, formas: FORMAS_DE_PAGO
+  };
+}
+
+function leerPagos_() {
+  const h = hoja_('Pagos'), ult = h.getLastRow();
+  if (ult < 10) return [];
+  return h.getRange(10, 1, ult - 9, 14).getValues().filter(function (f) { return f[0] instanceof Date && f[3] === 'Salida'; })
+    .map(function (f) {
+      return { fecha: Utilities.formatDate(f[0], 'America/Caracas', 'dd/MM/yyyy'), partida: f[1], monto: Number(f[4]) || 0,
+               forma: f[5], tasa: f[6], aprobo: f[8], comprobante: f[9], detalle: f[10], comision: Number(f[13]) || 0 };
+    });
+}
+
+/* ───── Presupuesto ───── */
+
+function filaPorEtiqueta_(h, etiqueta) {
+  const a = h.getRange(1, 1, 60, 1).getValues();
+  for (let i = 0; i < a.length; i++) if (String(a[i][0]).indexOf(etiqueta) === 0) return i + 1;
+  return 0;
+}
+
+function leerDesembolsos_() {
+  const h = hoja_('Desembolsos');
+  const fT = filaPorEtiqueta_(h, 'Total'), fF = filaPorEtiqueta_(h, 'Fecha propuesta'), fTa = filaPorEtiqueta_(h, 'Tasa BCV'),
+        fB = filaPorEtiqueta_(h, 'Bolívares recibidos'), fU = filaPorEtiqueta_(h, 'Dólares recibidos');
+  const v = function (f, c) { return f ? h.getRange(f, c).getValue() : ''; };
+  return [7, 8, 9].map(function (c, i) {
+    const tasa = v(fTa, c), bs = v(fB, c), usd = v(fU, c);
+    return { n: i + 1, pedido: Number(v(fT, c)) || 0, fecha: String(v(fF, c) || ''), tasa: typeof tasa === 'number' && isFinite(tasa) ? tasa : '',
+             bs: Number(bs) || 0, recibido: Number(usd) || 0, nota: fU ? String(h.getRange(fU, 10 + i).getValue() || '') : '' };
+  });
+}
+
+function hojaMovimientos_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let h = ss.getSheetByName('Movimientos');
+  if (!h) {
+    h = ss.insertSheet('Movimientos');
+    h.getRange(1, 1, 1, 6).setValues([['Fecha', 'Quién', 'Sale de', 'Va a', 'Monto USD', 'Motivo']]).setFontWeight('bold');
+    h.setFrozenRows(1);
+  }
+  return h;
+}
+
+function leerMovimientos_() {
+  const h = hojaMovimientos_(), n = h.getLastRow() - 1;
+  if (n < 1) return [];
+  return h.getRange(2, 1, n, 6).getValues().filter(function (f) { return f[0]; }).map(function (f) {
+    return { fecha: f[0] instanceof Date ? Utilities.formatDate(f[0], 'America/Caracas', 'dd/MM/yyyy') : String(f[0]),
+             quien: f[1], de: f[2], a: f[3], monto: Number(f[4]) || 0, motivo: f[5] };
+  }).reverse();
+}
+
+function registrarMovimiento_(yo, de, a, monto, motivo) {
+  hojaMovimientos_().appendRow([new Date(), (yo.nombre || yo.correo), de, a, monto, motivo]);
+}
+
+function presupuestoDatos(token) {
+  soloDireccion_(sesion_(token));
+  const cats = hoja_('Categorías').getRange(5, 1, 40, 7).getValues();
+  const grupos = {}, orden = [];
+  let total = null;
+  cats.forEach(function (f) {
+    if (f[0] === 'Total' && !total) { total = { presupuesto: Number(f[3]) || 0, comprometido: Number(f[4]) || 0, pagado: Number(f[5]) || 0 }; return; }
+    if (!f[1] || !f[0] || f[0] === 'Total') return;
+    if (!grupos[f[0]]) { grupos[f[0]] = { grupo: f[0], presupuesto: 0, comprometido: 0, pagado: 0, categorias: [] }; orden.push(f[0]); }
+    const g = grupos[f[0]];
+    g.presupuesto += Number(f[3]) || 0; g.comprometido += Number(f[4]) || 0; g.pagado += Number(f[5]) || 0;
+    g.categorias.push({ categoria: f[1], presupuesto: Number(f[3]) || 0, comprometido: Number(f[4]) || 0, pagado: Number(f[5]) || 0 });
+  });
+  const lista = orden.map(function (k) { const g = grupos[k]; g.libre = g.presupuesto - g.comprometido; return g; })
+    .sort(function (a, b) { return b.presupuesto - a.presupuesto; });
+  if (!total) total = lista.reduce(function (t, g) { t.presupuesto += g.presupuesto; t.comprometido += g.comprometido; t.pagado += g.pagado; return t; }, { presupuesto: 0, comprometido: 0, pagado: 0 });
+  const partidas = leerPartidas_().map(function (p) { delete p.fila; return p; });
+  const pr = partidas.filter(function (p) { return p.categoria === 'Por repartir'; })[0];
+  return { total: total, grupos: lista, partidas: partidas, porRepartir: pr ? pr.presupuesto : 0,
+           desembolsos: leerDesembolsos_(), movimientos: leerMovimientos_() };
+}
+
+function ajustarPresupuesto_(fila, delta) {
+  const c = hoja_('Partidas').getRange(fila, 7);
+  const f = c.getFormula();
+  if (f) c.setFormula(f + (delta < 0 ? '-' : '+') + Math.abs(delta));
+  else c.setValue((Number(c.getValue()) || 0) + delta);
+}
+
+function moverDinero(token, deId, aId, monto, motivo) {
+  const yo = soloDireccion_(sesion_(token));
+  monto = Math.round(Number(monto) * 100) / 100;
+  if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
+  if (!String(motivo || '').trim()) throw new Error('Escribe el motivo del movimiento.');
+  if (deId === aId) throw new Error('Elige dos partidas distintas.');
+  conBloqueo_(function () {
+    const ps = leerPartidas_();
+    const de = ps.filter(function (p) { return p.id === deId; })[0], a = ps.filter(function (p) { return p.id === aId; })[0];
+    if (!de || !a) throw new Error('No encontré la partida.');
+    const libre = de.presupuesto - Math.max(de.comprometido, de.pagado);
+    if (monto > libre + 0.001) throw new Error(de.id + ' · ' + (de.concepto || de.categoria) + ' solo tiene ' + libre + ' USD libres.');
+    ajustarPresupuesto_(de.fila, -monto);
+    ajustarPresupuesto_(a.fila, monto);
+    registrarMovimiento_(yo, de.id + ' · ' + de.categoria, a.id + ' · ' + a.categoria, monto, String(motivo).trim());
+  });
+  SpreadsheetApp.flush();
+  return presupuestoDatos(token);
+}
+
+function editarPartida(token, id, d) {
+  const yo = soloDireccion_(sesion_(token));
+  conBloqueo_(function () {
+    const ps = leerPartidas_();
+    const p = ps.filter(function (x) { return x.id === id; })[0];
+    if (!p) throw new Error('No encontré la partida ' + id + '.');
+    const h = hoja_('Partidas');
+    if (d.monto !== undefined && d.monto !== '' && Number(d.monto) !== p.presupuesto) {
+      if (p.categoria === 'Por repartir') throw new Error('Por repartir se ajusta solo. Usa "Mover dinero".');
+      const nuevo = Math.round(Number(d.monto) * 100) / 100;
+      if (!(nuevo >= 0)) throw new Error('Revisa el monto.');
+      if (nuevo < Math.max(p.comprometido, p.pagado)) throw new Error('No puede quedar por debajo de lo comprometido (' + Math.max(p.comprometido, p.pagado) + ' USD).');
+      const delta = Math.round((nuevo - p.presupuesto) * 100) / 100;
+      const pr = ps.filter(function (x) { return x.categoria === 'Por repartir'; })[0];
+      if (!pr) throw new Error('Falta la partida Por repartir.');
+      if (delta > pr.presupuesto + 0.001) throw new Error('Por repartir solo tiene ' + pr.presupuesto + ' USD. Mueve dinero desde otra partida.');
+      if (!String(d.motivo || '').trim()) throw new Error('Escribe el motivo del cambio.');
+      ajustarPresupuesto_(p.fila, delta);
+      ajustarPresupuesto_(pr.fila, -delta);
+      if (delta > 0) registrarMovimiento_(yo, pr.id + ' · Por repartir', p.id + ' · ' + p.categoria, delta, String(d.motivo).trim());
+      else registrarMovimiento_(yo, p.id + ' · ' + p.categoria, pr.id + ' · Por repartir', -delta, String(d.motivo).trim());
+    }
+    if (d.proveedor !== undefined) h.getRange(p.fila, 6).setValue(String(d.proveedor).trim());
+    if (d.condicion !== undefined) h.getRange(p.fila, 12).setValue(String(d.condicion).trim());
+  });
+  SpreadsheetApp.flush();
+  return presupuestoDatos(token);
+}
+
+function editarDesembolso(token, n, d) {
+  const yo = soloDireccion_(sesion_(token));
+  n = Number(n);
+  if ([1, 2, 3].indexOf(n) < 0) throw new Error('Desembolso no válido.');
+  const usd = Number(d.recibido), bs = Number(d.bs);
+  if (d.recibido !== '' && !(usd >= 0)) throw new Error('Revisa los dólares recibidos.');
+  conBloqueo_(function () {
+    const h = hoja_('Desembolsos'), col = 6 + n, L = String.fromCharCode(64 + col);
+    const fF = filaPorEtiqueta_(h, 'Fecha propuesta'), fTa = filaPorEtiqueta_(h, 'Tasa BCV'),
+          fB = filaPorEtiqueta_(h, 'Bolívares recibidos'), fU = filaPorEtiqueta_(h, 'Dólares recibidos');
+    if (d.fecha !== undefined && fF) h.getRange(fF, col).setValue(String(d.fecha).trim());
+    if (d.bs !== undefined && fB) h.getRange(fB, col).setValue(d.bs === '' ? '' : bs);
+    if (d.recibido !== undefined && fU) h.getRange(fU, col).setValue(d.recibido === '' ? '' : usd);
+    if (fTa && fB && fU) h.getRange(fTa, col).setFormula('=IFERROR(' + L + fB + '/' + L + fU + ';"")');
+    if (d.nota !== undefined && fU) h.getRange(fU, 9 + n).setValue(String(d.nota).trim());
+    registrarMovimiento_(yo, 'Desembolso ' + n, 'Caja', usd || 0, 'Monto del desembolso ' + n + ' actualizado' + (d.nota ? ' · ' + d.nota : ''));
+  });
+  SpreadsheetApp.flush();
+  return presupuestoDatos(token);
+}
+
+/* ───── Informe del dinero en PDF ───── */
+
+function exportarInforme(token, tipo) {
+  const yo = soloDireccion_(sesion_(token));
+  const P = presupuestoDatos(token);
+  const pagos = leerPagos_();
+  const interno = tipo === 'interno';
+  const R = interno ? pagosResumen(token) : null;
+  const e = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  const n = function (x) { return String(Math.round(Number(x) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const n2 = function (x) { return (Number(x) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const hoy = Utilities.formatDate(new Date(), 'America/Caracas', 'dd/MM/yyyy');
+  const recibido = P.desembolsos.reduce(function (t, d) { return t + d.recibido; }, 0);
+  const th = 'style="text-align:right;border-bottom:1px solid #000;padding:4px 6px;font-size:8pt"';
+  const thl = 'style="text-align:left;border-bottom:1px solid #000;padding:4px 6px;font-size:8pt"';
+  const td = 'style="text-align:right;border-bottom:1px solid #ccc;padding:4px 6px"';
+  const tdl = 'style="text-align:left;border-bottom:1px solid #ccc;padding:4px 6px"';
+  const h2 = function (t) { return '<h2 style="font-size:10pt;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid #000;padding-bottom:3px;margin:20px 0 6px">' + t + '</h2>'; };
+  let html = '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:9.5pt;color:#000;margin:30px">' +
+    '<table style="width:100%;border-collapse:collapse;background:#FF4800"><tr><td style="padding:14px 16px;font-size:26pt;font-weight:bold;letter-spacing:2px">GLYFOS</td>' +
+    '<td style="padding:14px 16px;text-align:right;font-size:9pt">' + (interno ? 'INFORME INTERNO' : 'INFORME FINANCIERO') + '<br>AL ' + hoy + '</td></tr></table>' +
+    '<h1 style="font-size:20pt;margin:16px 0 2px">Uso de los fondos</h1>' +
+    '<div style="color:#555">GLYFOS · Festival de Graffiti y Muralismo · Caracas, 5 al 7 de marzo de 2027 · Montos en USD</div>' +
+    '<table style="width:100%;border-collapse:collapse;border:1.5px solid #000;margin-top:12px"><tr>' +
+    [['Aprobado', P.total.presupuesto], ['Recibido', recibido], ['Comprometido', P.total.comprometido], ['Pagado', P.total.pagado]].map(function (k) {
+      return '<td style="border-left:1.5px solid #000;padding:8px 10px"><div style="font-size:7.5pt">' + k[0].toUpperCase() + '</div><div style="font-size:15pt;font-weight:bold">' + n(k[1]) + '</div></td>';
+    }).join('') + '</tr></table>';
+  html += h2('1. Desembolsos') + '<table style="width:100%;border-collapse:collapse"><tr><th ' + thl + '>Desembolso</th><th ' + thl + '>Fecha</th><th ' + th + '>Pedido</th><th ' + th + '>Recibido</th><th ' + th + '>Tasa BCV</th><th ' + th + '>Bolívares</th></tr>' +
+    P.desembolsos.map(function (d) {
+      return '<tr><td ' + tdl + '><b>' + d.n + '</b></td><td ' + tdl + '>' + e(d.fecha) + '</td><td ' + td + '>' + n(d.pedido) + '</td><td ' + td + '><b>' + (d.recibido ? n(d.recibido) : '—') + '</b></td><td ' + td + '>' + (d.tasa ? n2(d.tasa) : '—') + '</td><td ' + td + '>' + (d.bs ? n2(d.bs) : '—') + '</td></tr>';
+    }).join('') + '</table>' + (P.desembolsos[0].nota ? '<p style="background:#FFE4D6;border-left:4px solid #FF4800;padding:6px 8px">' + e(P.desembolsos[0].nota) + '</p>' : '');
+  html += h2('2. Presupuesto por grupo') + '<table style="width:100%;border-collapse:collapse"><tr><th ' + thl + '>Grupo</th><th ' + th + '>Presupuesto</th><th ' + th + '>Comprometido</th><th ' + th + '>Pagado</th><th ' + th + '>Libre</th></tr>' +
+    P.grupos.map(function (g) { return '<tr><td ' + tdl + '><b>' + e(g.grupo) + '</b></td><td ' + td + '>' + n(g.presupuesto) + '</td><td ' + td + '>' + n(g.comprometido) + '</td><td ' + td + '>' + n(g.pagado) + '</td><td ' + td + '><b>' + n(g.libre) + '</b></td></tr>'; }).join('') +
+    '<tr><td ' + tdl + '><b>Total</b></td><td ' + td + '><b>' + n(P.total.presupuesto) + '</b></td><td ' + td + '><b>' + n(P.total.comprometido) + '</b></td><td ' + td + '><b>' + n(P.total.pagado) + '</b></td><td ' + td + '><b>' + n(P.total.presupuesto - P.total.comprometido) + '</b></td></tr></table>';
+  html += h2('3. Detalle de partidas') + '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Grupo</th><th ' + thl + '>Concepto</th><th ' + thl + '>Proveedor o persona</th><th ' + th + '>Presupuesto</th><th ' + th + '>Comprometido</th><th ' + thl + '>Condición</th></tr>' +
+    P.partidas.filter(function (p) { return p.presupuesto || p.comprometido; }).map(function (p) {
+      return '<tr><td ' + tdl + '>' + e(p.grupo) + '</td><td ' + tdl + '>' + e(p.concepto || p.categoria) + '</td><td ' + tdl + '>' + e(p.proveedor) + '</td><td ' + td + '>' + n(p.presupuesto) + '</td><td ' + td + '>' + n(p.comprometido) + '</td><td ' + tdl + '>' + e(p.condicion) + '</td></tr>';
+    }).join('') + '</table><p style="color:#555">Las zonas (operación y público) están en la hoja Zonas y suman ' + n(P.total.presupuesto - P.partidas.reduce(function (t, p) { return t + p.presupuesto; }, 0)) + ' USD.</p>';
+  html += h2('4. Pagos realizados') + (pagos.length ? '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Fecha</th><th ' + thl + '>Partida</th><th ' + thl + '>Detalle</th><th ' + th + '>USD</th><th ' + thl + '>Forma</th><th ' + th + '>Tasa</th><th ' + thl + '>Comprobante</th></tr>' +
+    pagos.map(function (p) { return '<tr><td ' + tdl + '>' + e(p.fecha) + '</td><td ' + tdl + '>' + e(p.partida) + '</td><td ' + tdl + '>' + e(p.detalle) + '</td><td ' + td + '>' + n2(p.monto) + '</td><td ' + tdl + '>' + e(p.forma) + '</td><td ' + td + '>' + (p.tasa ? n2(p.tasa) : '') + '</td><td ' + tdl + '>' + (p.comprobante ? '<a href="' + e(p.comprobante) + '">Ver</a>' : '') + '</td></tr>'; }).join('') + '</table>'
+    : '<p style="border:1px dashed #999;padding:8px;color:#555">Todavía no hay pagos registrados.</p>');
+  html += h2('5. Movimientos entre partidas') + (P.movimientos.length ? '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Fecha</th><th ' + thl + '>Quién</th><th ' + thl + '>Sale de</th><th ' + thl + '>Va a</th><th ' + th + '>Monto</th><th ' + thl + '>Motivo</th></tr>' +
+    P.movimientos.slice().reverse().map(function (m) { return '<tr><td ' + tdl + '>' + e(m.fecha) + '</td><td ' + tdl + '>' + e(m.quien) + '</td><td ' + tdl + '>' + e(m.de) + '</td><td ' + tdl + '>' + e(m.a) + '</td><td ' + td + '>' + n(m.monto) + '</td><td ' + tdl + '>' + e(m.motivo) + '</td></tr>'; }).join('') + '</table>'
+    : '<p style="color:#555">No hay movimientos registrados desde la app.</p>');
+  if (interno) {
+    html += h2('6. Por pagar y próximas cuotas') + '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Estado</th><th ' + thl + '>A quién</th><th ' + thl + '>Detalle</th><th ' + thl + '>Fecha</th><th ' + th + '>USD</th></tr>' +
+      R.porPagar.concat(R.programadas).map(function (s) { return '<tr><td ' + tdl + '>' + (s.estado === 'Aprobada' ? 'Por pagar ya' : 'Programada') + '</td><td ' + tdl + '>' + e(s.proveedor) + '</td><td ' + tdl + '>' + e(s.descripcion) + '</td><td ' + tdl + '>' + e(s.necesario) + '</td><td ' + td + '>' + n2(s.monto) + '</td></tr>'; }).join('') + '</table>';
+  }
+  html += '<table style="width:100%;margin-top:40px"><tr><td style="border-top:1px solid #000;padding-top:4px;width:45%"><b>Isis Elinor</b><br>Dirección ejecutiva y de producción</td><td></td><td style="border-top:1px solid #000;padding-top:4px;width:45%"><b>Ronald</b><br>Dirección artística · CMS-Caribes</td></tr></table>' +
+    '<p style="color:#555;font-size:8pt;margin-top:20px">GLYFOS © · glyfosfestival@gmail.com · Generado desde la app de producción por ' + e(yo.nombre || yo.correo) + ' el ' + hoy + '</p></body></html>';
+  const nombre = (interno ? 'Informe interno' : 'Informe financiero') + ' GLYFOS · ' + Utilities.formatDate(new Date(), 'America/Caracas', 'yyyy-MM-dd HHmm') + '.pdf';
+  let carpeta;
+  try { carpeta = carpetaDeConfig_('07 Registro'); } catch (err) { carpeta = DriveApp.getRootFolder(); }
+  const pdf = carpeta.createFile(Utilities.newBlob(html, 'text/html', 'x.html').getAs('application/pdf').setName(nombre));
+  return { url: pdf.getUrl(), nombre: nombre };
 }

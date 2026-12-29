@@ -290,6 +290,36 @@
     .portada .enlace { color:#000; }
     .portada .msg { color:var(--rojo); }
   }
+  /* ───── Ejecutivo ───── */
+  .kpis { display:grid; gap:12px; grid-template-columns:repeat(2,1fr); }
+  .kpi { padding:14px 16px; gap:6px; } .kpi.dest { border:3px solid #FF4800; }
+  .big { font-size:26px; font-weight:900; letter-spacing:-.02em; line-height:1.05; }
+  .grid2e { display:grid; gap:16px; align-items:start; }
+  .lst { gap:0; } .lst h2 { margin-bottom:8px; }
+  .lst .it { display:grid; grid-template-columns:1fr; gap:6px; padding:12px 0; border-top:1px solid #D9D9D9; align-items:center; }
+  .lst .it:first-of-type, .lst .fila + .it { border-top:0; }
+  .lst .it .t, .cuota .t { font-weight:700; font-size:15px; }
+  .m { font-weight:900; font-size:17px; letter-spacing:-.01em; }
+  .cuota { display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center; padding:10px 0; border-top:1px solid #D9D9D9; }
+  .tarjeta h2 + .cuota, .cuota:first-child { border-top:0; }
+  .dot { width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px; border:1.5px solid #000; flex:none; }
+  .dot.on { background:#FF4800; border-color:#FF4800; }
+  .seg { display:flex; flex-wrap:wrap; gap:6px; } .seg button { border:1.5px solid #000; background:#fff; padding:8px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .seg button.activo { background:#000; color:#fff; }
+  .nota { background:#FFE4D6; border-left:6px solid #FF4800; padding:10px 12px; font-size:13px; }
+  .tabla { width:100%; border-collapse:collapse; font-size:14px; }
+  .tabla th { font-size:11px; letter-spacing:.05em; text-transform:uppercase; font-weight:600; text-align:right; padding:8px 6px; border-bottom:1.5px solid #000; }
+  .tabla td { padding:10px 6px; border-bottom:1px solid #D9D9D9; text-align:right; vertical-align:top; }
+  .tabla th:first-child, .tabla td:first-child { text-align:left; }
+  .tabla tr.tot td { border-top:1.5px solid #000; border-bottom:0; font-weight:900; }
+  .tabla tr.click { cursor:pointer; } .tabla tr.click:hover td { background:#FFF3EC; }
+  .tabla tr.sub2 td { background:#FAFAFA; font-size:13px; }
+  @media (min-width: 1000px) {
+    .kpis.k3 { grid-template-columns:repeat(3,1fr); } .kpis.k4 { grid-template-columns:repeat(4,1fr); }
+    .grid2e { grid-template-columns:1.35fr 1fr; }
+    .lst .it { grid-template-columns:1.6fr 1fr .7fr auto; gap:14px; } .lst .it .m { text-align:right; }
+    .big { font-size:30px; }
+  }
 </style>
 </head>
 <body>
@@ -454,8 +484,8 @@ function marcarNav(v) {
 }
 
 function ir(v) {
-  ({ inicio: () => verInicio(), pagos: verAprobar, aprobar: verAprobar, pagar: verPagar, acuerdos: verAcuerdos, solicitar: verSolicitar,
-     historial: verHistorial, tareas: () => verMisTareas(), plan: () => verTareas(), artistas: () => verArtistas(), festival: () => verFestival(), presupuesto: verPresupuesto }[v])();
+  ({ inicio: () => verInicio(), pagos: () => verPagos(), aprobar: () => verPagos('aprobar'), pagar: () => verPagos('pagar'), acuerdos: () => verAcuerdos(), solicitar: verSolicitar,
+     historial: verHistorial, tareas: () => verMisTareas(), plan: () => verTareas(), artistas: () => verArtistas(), festival: () => verFestival(), presupuesto: () => verPresupuesto() }[v])();
 }
 
 function cabecera(titulo, sub) {
@@ -806,96 +836,6 @@ function verPerfil(p) {
 }
 
 /* ───────── Acuerdos de pago (Dirección) ───────── */
-async function verAcuerdos(mensaje) {
-  marcarNav('acuerdos');
-  app.innerHTML = cabecera('Acuerdos de pago') + '<main><div class="cargando">Cargando…</div></main>';
-  conectarSalir();
-  const lista = await srv('listarAcuerdos', TOKEN);
-  const main = app.querySelector('main');
-  main.innerHTML = `
-    ${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
-    <button class="boton" id="nuevo">+ Nuevo acuerdo</button>
-    ${lista.length ? lista.map((a, i) => `
-    <div class="tarjeta">
-      <div class="fila"><div><div class="titulo">${esc(a.nombre)}</div><div class="sub">${esc(a.cargo)} · ${esc(a.area)}</div></div>
-        <span class="chip ${esc(a.estado)}">${esc(a.estado)}</span></div>
-      <div class="sub"><b>${usd(a.monto)} USD</b> · ${esc(a.correo)} · ${a.estado === 'Confirmado' ? 'confirmado ' + esc(a.confirmado) : 'enviado ' + esc(a.enviado)}</div>
-      ${a.estado === 'Confirmado' ? `<div class="sub">${esc(a.metodo)}${a.pdf ? ` · <a href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}${a.cotizacion ? ` · <a href="${esc(a.cotizacion)}" target="_blank">Cotización</a>` : ''}</div>` : ''}
-      ${a.estado === 'Enviado' ? `<div class="tres">
-        <button class="boton linea" style="height:44px;font-size:14px" data-acc="copiar" data-i="${i}">Copiar enlace</button>
-        <button class="boton linea" style="height:44px;font-size:14px" data-acc="reenviar" data-i="${i}">Reenviar</button>
-        <button class="boton linea" style="height:44px;font-size:14px" data-acc="anular" data-i="${i}">Anular</button></div>` : ''}
-    </div>`).join('') : '<div class="cargando">Todavía no hay acuerdos.</div>'}`;
-  document.getElementById('nuevo').onclick = nuevoAcuerdo;
-  main.querySelectorAll('[data-acc]').forEach(b => b.onclick = async function () {
-    const a = lista[this.dataset.i];
-    if (this.dataset.acc === 'copiar') {
-      try { await navigator.clipboard.writeText(a.enlace); this.textContent = 'Copiado'; }
-      catch (e) { prompt('Copia el enlace:', a.enlace); }
-      return;
-    }
-    if (this.dataset.acc === 'anular' && !confirm('¿Anular el acuerdo de ' + a.nombre + '? El enlace deja de funcionar.')) return;
-    this.disabled = true;
-    try {
-      await srv(this.dataset.acc === 'reenviar' ? 'reenviarAcuerdo' : 'anularAcuerdo', TOKEN, a.id);
-      verAcuerdos(this.dataset.acc === 'reenviar' ? 'Reenviado a ' + a.correo + '.' : 'Acuerdo anulado.');
-    } catch (e) { alertar(main, e.message); this.disabled = false; }
-  });
-}
-
-async function nuevoAcuerdo() {
-  const main = app.querySelector('main');
-  main.innerHTML = '<div class="cargando">Cargando…</div>';
-  const o = await srv('opcionesAcuerdo', TOKEN);
-  const sel = (id, lista, vacio) => `<select id="${id}"><option value="">${vacio}</option>${lista.map(x => `<option>${esc(x)}</option>`).join('')}</select>`;
-  const primero = o.partidas.filter(p => o.porAcuerdo.indexOf(p.categoria) >= 0);
-  const resto = o.partidas.filter(p => o.porAcuerdo.indexOf(p.categoria) < 0);
-  const grupo = (titulo, l) => l.length ? `<optgroup label="${esc(titulo)}">${l.map(p => `<option value="${esc(p.nombre)}">${esc(p.nombre)}</option>`).join('')}</optgroup>` : '';
-  main.innerHTML = `
-    <div><div class="paso">Persona</div>
-      <input id="nombre" placeholder="Nombre y apellido">
-      <input id="correo" type="email" placeholder="Correo" style="margin-top:10px"></div>
-    <div><div class="paso">Área</div>${sel('area', o.areas, 'Elige')}</div>
-    <div><div class="paso">Nivel de acceso a la app</div>${sel('nivel', o.niveles, 'Elige')}
-      <div class="ayuda">Director de área pide pagos. Equipo solo ve sus cuotas y solicitudes.</div></div>
-    <div><div class="paso">Cargo o servicio</div><input id="cargo" placeholder="Ej.: Asistente de producción, Zona 2"></div>
-    <div><div class="paso">Qué incluye el trabajo (opcional)</div><textarea id="alcance" placeholder="Lo verá la persona en su acuerdo"></textarea></div>
-    <div><div class="paso">Partida del presupuesto</div>
-      <select id="partida"><option value="">Elige</option>${grupo('Honorarios', primero)}${grupo('Otras partidas', resto)}</select></div>
-    <div><div class="paso">Monto total (USD)</div><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
-    <div class="tarjeta" id="cuotas"></div>
-    <p class="alerta oculto" id="err"></p>
-    <button class="boton" id="enviar">Enviar acuerdo</button>
-    <button class="enlace" id="volver">Volver</button>`;
-  const $ = id => document.getElementById(id);
-  const pintarCuotas = () => {
-    const t = Number($('monto').value) || 0;
-    const a = Math.round(t * 50) / 100, b = Math.round(t * 25) / 100, c = Math.round((t - a - b) * 100) / 100;
-    $('cuotas').innerHTML = `<div class="titulo">Cuotas</div>
-      <div class="fila"><span>50% · al confirmar</span><b>${usd(a)} USD</b></div>
-      <div class="fila"><span>25% · a mitad del trabajo · fecha estimada</span><b>${usd(b)} USD</b></div>
-      <input id="fecha2" type="date" value="${esc(window._f2 || '')}">
-      <div class="fila"><span>25% · al terminar · fecha estimada</span><b>${usd(c)} USD</b></div>
-      <input id="fecha3" type="date" value="${esc(window._f3 || '')}">`;
-    $('fecha2').onchange = e => window._f2 = e.target.value;
-    $('fecha3').onchange = e => window._f3 = e.target.value;
-  };
-  window._f2 = ''; window._f3 = '';
-  $('monto').oninput = pintarCuotas; pintarCuotas();
-  $('volver').onclick = () => verAcuerdos();
-  $('enviar').onclick = async function () {
-    const err = $('err'); err.classList.add('oculto');
-    this.disabled = true; this.textContent = 'Enviando…';
-    try {
-      await srv('crearAcuerdo', TOKEN, {
-        nombre: $('nombre').value, correo: $('correo').value, area: $('area').value, zona: '',
-        nivel: $('nivel').value, cargo: $('cargo').value, alcance: $('alcance').value, partida: $('partida').value,
-        monto: $('monto').value, fecha2: $('fecha2').value, fecha3: $('fecha3').value });
-      verAcuerdos('Acuerdo enviado a ' + $('correo').value + '.');
-    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar acuerdo'; }
-  };
-}
-
 /* ───────── Pedir pago ───────── */
 let PARTIDAS = null;
 let OPC = null;
@@ -1113,7 +1053,7 @@ function formularioPago(s, formas) {
     document.getElementById('bs').textContent = usa && tasa.value ? usd(s.monto * Number(tasa.value)) + ' Bs' : '—';
   };
   forma.onchange = actualizar; tasa.oninput = actualizar; actualizar();
-  document.getElementById('volver').onclick = verPagar;
+  document.getElementById('volver').onclick = () => verPagos('pagar');
   document.getElementById('guardar').onclick = async function () {
     const err = document.getElementById('err'); err.classList.add('oculto');
     this.disabled = true; this.textContent = 'Guardando…';
@@ -1531,18 +1471,348 @@ function verArtistaTel(a) {
 }
 
 /* ───────── Presupuesto (Ejecutivo) ───────── */
-function verPresupuesto() {
-  marcarNav('presupuesto');
-  const R = RESUMEN || {}, pres = Number(R.presupuesto) || 0, pag = Number(R.pagado) || 0, com = Number(R.comprometido) || 0, porPagar = Math.max(0, com - pag);
-  app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + `<main>
-    <div class="caja" style="padding-bottom:14px;gap:10px"><div class="cab"><span>Aprobado · ${usd(pres)} USD</span></div>
-      <div class="presu"><span style="width:${pres ? pag / pres * 100 : 0}%;background:var(--tinta)"></span><span style="width:${pres ? porPagar / pres * 100 : 0}%;background:#FF4800"></span></div>
-      <div class="tres"><div><div class="sub" style="font-size:12px">■ Pagado</div><b>${usd(pag)}</b></div><div><div class="sub" style="font-size:12px;color:#FF4800">■ Por pagar</div><b>${usd(porPagar)}</b></div><div><div class="sub" style="font-size:12px">Libre</div><b>${usd(pres - com)}</b></div></div>
-      <div class="sub" style="font-size:12px">Comprometido = pagado + por pagar (${usd(com)}). Libre = lo que aún no tiene acuerdo.${R.porRepartir ? ' Sin partida asignada: ' + usd(R.porRepartir) + '.' : ''}</div></div>
-    <a class="boton linea" style="display:flex;align-items:center;justify-content:center;text-decoration:none;height:44px;font-size:14px" target="_blank" href="https://docs.google.com/spreadsheets/d/12oMjvzBvniNCN0V8VWFfW2ewxik45y3nnXgydsTqB9Y/edit#gid=3">Abrir partidas y desembolsos en el sheet</a>
-  </main>`;
+/* ───────── Ejecutivo · Acuerdos ───────── */
+let ACU_TAB = 'enviar', ACU_OPC = null;
+const fUSD = x => usd(Math.round(Number(x) || 0));
+function kpi(t, v, s, dest) { return `<div class="caja kpi${dest ? ' dest' : ''}"><div class="cab"><span>${esc(t)}</span></div><div class="big">${v}</div><div class="sub" style="font-size:12px">${esc(s)}</div></div>`; }
+
+async function verAcuerdos(mensaje) {
+  marcarNav('acuerdos');
+  app.innerHTML = cabecera('Acuerdos de pago', 'Solo Isis y Ronald') + '<main><div class="cargando">Cargando…</div></main>';
   conectarSalir();
+  const main = app.querySelector('main');
+  let lista, porEnviar;
+  try { [lista, porEnviar] = await Promise.all([srv('listarAcuerdos', TOKEN), srv('acuerdosPorEnviar', TOKEN)]); }
+  catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  const env = lista.filter(a => a.estado === 'Enviado'), conf = lista.filter(a => a.estado === 'Confirmado'), anu = lista.filter(a => a.estado === 'Anulado');
+  const tabs = [['enviar', 'Por enviar', porEnviar.length], ['esperando', 'Esperando', env.length], ['confirmados', 'Confirmados', conf.length], ['anulados', 'Anulados', anu.length]];
+  const totalPE = porEnviar.reduce((t, p) => t + p.monto, 0);
+  const filaPE = (p, i) => `<div class="it"><div><div class="t">${esc(p.proveedor || p.concepto)}</div><div class="sub">${esc(p.concepto)}</div></div>
+      <div class="sub">${esc(p.categoria)}${p.condicion ? '<br>' + esc(p.condicion) : ''}</div><div class="m">${fUSD(p.monto)}</div>
+      <button class="mini" data-prep="${i}">Preparar acuerdo</button></div>`;
+  const filaA = (a, i) => `<div class="it"><div><div class="t">${esc(a.nombre)}</div><div class="sub">${esc(a.cargo)} · ${esc(a.area)}</div></div>
+      <div class="sub">${esc(a.correo)}<br>${a.estado === 'Confirmado' ? 'Confirmado ' + esc(a.confirmado) + (a.metodo ? ' · ' + esc(a.metodo) : '') : 'Enviado ' + esc(a.enviado)}</div>
+      <div class="m">${fUSD(a.monto)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        ${a.estado === 'Enviado' ? `<button class="mini linea" data-acc="copiar" data-i="${i}">Copiar enlace</button><button class="mini linea" data-acc="reenviar" data-i="${i}">Reenviar</button><button class="mini linea" data-acc="anular" data-i="${i}">Anular</button>` : ''}
+        ${a.pdf ? `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}</div></div>`;
+  const cuerpo = {
+    enviar: porEnviar.length ? `<div class="fila"><h2>Por enviar · ${fUSD(totalPE)} USD</h2><span class="sub" style="font-size:12px">Salen de Partidas: lo comprometido que todavía no tiene acuerdo</span></div>${porEnviar.map(filaPE).join('')}` : '<div class="sub">Todo lo comprometido ya tiene su acuerdo.</div>',
+    esperando: env.length ? env.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">No hay acuerdos esperando confirmación.</div>',
+    confirmados: conf.length ? conf.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">Todavía no hay acuerdos confirmados.</div>',
+    anulados: anu.length ? anu.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">No hay acuerdos anulados.</div>'
+  }[ACU_TAB];
+  main.innerHTML = `${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <div class="kpis k3">${kpi('Por enviar', porEnviar.length, 'Comprometidos en el presupuesto, falta mandarles su acuerdo')}${kpi('Esperando confirmación', env.length, 'Enviados, la persona todavía no confirma')}${kpi('Confirmados', conf.length, 'Con método de pago y cuotas programadas')}</div>
+    <div class="fila" style="flex-wrap:wrap"><div class="zchips">${tabs.map(t => `<button data-tab="${t[0]}" class="${t[0] === ACU_TAB ? 'activo' : ''}">${t[1]} · ${t[2]}</button>`).join('')}</div>
+      <button class="mini" style="background:#000;color:#fff;border-color:#000" id="nuevo">+ Acuerdo nuevo</button></div>
+    <div class="tarjeta lst">${cuerpo}</div>`;
+  main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ACU_TAB = b.dataset.tab; verAcuerdos(); });
+  document.getElementById('nuevo').onclick = () => prepararAcuerdo(null);
+  main.querySelectorAll('[data-prep]').forEach(b => b.onclick = () => prepararAcuerdo(porEnviar[b.dataset.prep]));
+  main.querySelectorAll('[data-acc]').forEach(b => b.onclick = async function () {
+    const a = lista[this.dataset.i];
+    if (this.dataset.acc === 'copiar') {
+      try { await navigator.clipboard.writeText(a.enlace); this.textContent = 'Copiado'; } catch (e) { prompt('Copia el enlace:', a.enlace); }
+      return;
+    }
+    if (this.dataset.acc === 'anular' && !confirm('¿Anular el acuerdo de ' + a.nombre + '? El enlace deja de funcionar.')) return;
+    this.disabled = true;
+    try { await srv(this.dataset.acc === 'reenviar' ? 'reenviarAcuerdo' : 'anularAcuerdo', TOKEN, a.id); verAcuerdos(this.dataset.acc === 'reenviar' ? 'Reenviado a ' + a.correo + '.' : 'Acuerdo anulado.'); }
+    catch (e) { alertar(main, e.message); this.disabled = false; }
+  });
 }
+
+const PLANES = {
+  'Mensual': n => Array.from({ length: n }, (_, i) => ({ pct: i === n - 1 ? Math.round((100 - Math.floor(10000 / n) / 100 * (n - 1)) * 100) / 100 : Math.floor(10000 / n) / 100, cuando: i === 0 ? 'Mes 1 · al confirmar' : 'Mes ' + (i + 1), fecha: i === 0 ? '' : isoMes(i) })),
+  '50 / 25 / 25': () => [{ pct: 50, cuando: 'Al confirmar el acuerdo', fecha: '' }, { pct: 25, cuando: 'A mitad del trabajo', fecha: '2027-02-01' }, { pct: 25, cuando: 'Al terminar el trabajo', fecha: '2027-03-10' }],
+  '50 / 50': () => [{ pct: 50, cuando: 'Anticipo · al confirmar', fecha: '' }, { pct: 50, cuando: 'Contra entrega', fecha: '2027-03-10' }],
+  '60 / 40': () => [{ pct: 60, cuando: 'Anticipo · al confirmar', fecha: '' }, { pct: 40, cuando: 'Contra entrega', fecha: '2027-03-10' }]
+};
+function isoMes(i) { const d = new Date(); const x = new Date(d.getFullYear(), d.getMonth() + i, 15); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-15'; }
+function nombrePlan(plan) {
+  const k = plan.map(c => Math.round(c.pct)).join('/');
+  if (k === '50/25/25') return '50 / 25 / 25'; if (k === '50/50') return '50 / 50'; if (k === '60/40') return '60 / 40';
+  if (plan.length > 1 && plan.every(c => /^Mes/.test(c.cuando))) return 'Mensual';
+  return 'Personalizada';
+}
+
+async function prepararAcuerdo(p) {
+  marcarNav('acuerdos');
+  app.innerHTML = cabecera(p ? (p.proveedor || p.concepto) : 'Acuerdo nuevo', 'Acuerdos de pago' + (p ? ' · Por enviar' : '')) + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  try { ACU_OPC = ACU_OPC || await srv('opcionesAcuerdo', TOKEN); } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  const o = ACU_OPC;
+  let plan = p ? p.plan.map(c => Object.assign({}, c)) : PLANES['50 / 25 / 25']();
+  let nMeses = plan.length > 1 && nombrePlan(plan) === 'Mensual' ? plan.length : 4;
+  const sel = (id, lista, vacio, val) => `<select id="${id}"><option value="">${vacio}</option>${lista.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  const areaSug = p ? (o.areas.find(a => p.categoria && a.toLowerCase().indexOf(p.grupo ? p.grupo.toLowerCase() : '~') >= 0) || '') : '';
+  const opcPartidas = o.partidas.map(x => `<option value="${esc(x.nombre)}" ${p && x.nombre === p.partida ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('');
+  main.innerHTML = `
+    <div class="grid2e">
+      <div class="tarjeta" style="gap:14px">
+        ${p ? `<div class="nota">Los datos vienen de Partidas (${esc(p.id)}). Revisa, completa el correo y envía.</div>` : ''}
+        <div class="dos"><div><label>Nombre</label><input id="nombre" value="${esc(p ? p.proveedor : '')}" placeholder="Nombre y apellido"></div>
+          <div><label>Correo</label><input id="correo" type="email" placeholder="Escribe su correo"></div></div>
+        <div class="dos"><div><label>Área</label>${sel('area', o.areas, 'Elige', areaSug)}</div>
+          <div><label>Acceso a la app</label>${sel('nivel', o.niveles, 'Elige', o.niveles.indexOf('Equipo') >= 0 ? 'Equipo' : '')}</div></div>
+        <div><label>Cargo o servicio</label><input id="cargo" value="${esc(p ? p.concepto : '')}"></div>
+        <div><label>Qué incluye el trabajo (opcional)</label><textarea id="alcance" placeholder="Lo verá la persona en su acuerdo"></textarea></div>
+        <div class="dos"><div><label>Partida</label><select id="partida"><option value="">Elige</option>${opcPartidas}</select></div>
+          <div><label>Monto total (USD)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01" value="${p ? p.monto : ''}"></div></div>
+        <div><label>Forma de pago</label><div class="seg" id="formas">${['Mensual', '50 / 25 / 25', '50 / 50', '60 / 40', 'Personalizada'].map(f => `<button data-f="${f}">${f}</button>`).join('')}</div></div>
+        <div id="meses" class="oculto"><label>Cuántos meses</label><input id="nmeses" type="number" min="2" max="12" value="${nMeses}" style="max-width:120px"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="tarjeta" id="cuotas"></div>
+        <div class="tarjeta"><h2>Qué recibe la persona</h2><div style="font-size:14px;line-height:1.45">Un correo de GLYFOS con un enlace. Ahí ve el servicio, el monto y las cuotas, elige cómo cobrar (Bs o USDT), pone sus datos de pago y confirma. Si quiere, sube su cotización.</div></div>
+        <p class="alerta oculto" id="err"></p>
+        <button class="boton" id="enviar">Enviar acuerdo</button>
+        <button class="enlace" id="volver">Volver</button>
+      </div></div>`;
+  const $ = id => document.getElementById(id);
+  const pintar = () => {
+    const nom = nombrePlan(plan);
+    main.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('activo', b.dataset.f === nom));
+    $('meses').classList.toggle('oculto', nom !== 'Mensual');
+    const t = Number($('monto').value) || 0;
+    let resto = Math.round(t * 100);
+    const montos = plan.map((c, i) => { if (i === plan.length - 1) return resto / 100; const m = Math.round(t * c.pct); resto -= m; return m / 100; });
+    const suma = plan.reduce((s, c) => s + Number(c.pct || 0), 0);
+    $('cuotas').innerHTML = `<div class="fila"><h2>Cuotas</h2><span class="sub" style="font-size:12px">${plan.length} ${plan.length === 1 ? 'pago' : 'cuotas'} · ${fUSD(t)} USD</span></div>
+      ${plan.map((c, i) => `<div class="cuota"><span class="dot ${i === 0 ? 'on' : ''}">${i + 1}</span>
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+          <input data-cu="${i}" value="${esc(c.cuando)}" style="height:36px;font-weight:600">
+          <div style="display:flex;gap:6px;align-items:center"><input data-pc="${i}" type="number" step="0.01" value="${c.pct}" style="height:36px;width:80px"><span class="sub">%</span>
+          ${i === 0 ? '<span class="sub" style="font-size:12px">Al confirmar</span>' : `<input data-fe="${i}" type="date" value="${esc(c.fecha || '')}" style="height:36px">`}</div></div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><b class="m">${usd(montos[i])}</b>${plan.length > 1 ? `<button class="enlace" data-qt="${i}" style="font-size:12px">Quitar</button>` : ''}</div></div>`).join('')}
+      <div class="fila"><button class="mini linea" id="agregar">+ Agregar cuota</button><span class="${Math.abs(suma - 100) > 0.01 ? 'alerta' : 'sub'}" style="font-size:12px;padding:4px 8px">Suman ${Math.round(suma * 100) / 100}%</span></div>`;
+    $('cuotas').querySelectorAll('[data-cu]').forEach(x => x.oninput = () => plan[x.dataset.cu].cuando = x.value);
+    $('cuotas').querySelectorAll('[data-pc]').forEach(x => x.onchange = () => { plan[x.dataset.pc].pct = Number(x.value) || 0; pintar(); });
+    $('cuotas').querySelectorAll('[data-fe]').forEach(x => x.onchange = () => plan[x.dataset.fe].fecha = x.value);
+    $('cuotas').querySelectorAll('[data-qt]').forEach(x => x.onclick = () => { plan.splice(Number(x.dataset.qt), 1); pintar(); });
+    $('agregar').onclick = () => { plan.push({ pct: 0, cuando: 'Cuota ' + (plan.length + 1), fecha: '' }); pintar(); };
+  };
+  main.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+    const f = b.dataset.f;
+    if (f === 'Personalizada') { plan = plan.map(c => Object.assign({}, c, { cuando: /^Mes/.test(c.cuando) ? c.cuando.replace(/^Mes/, 'Cuota') : c.cuando })); if (nombrePlan(plan) !== 'Personalizada') plan.push({ pct: 0, cuando: 'Cuota ' + (plan.length + 1), fecha: '' }); }
+    else plan = f === 'Mensual' ? PLANES.Mensual(Number($('nmeses').value) || 4) : PLANES[f]();
+    pintar();
+  });
+  $('nmeses').onchange = () => { plan = PLANES.Mensual(Math.max(2, Math.min(12, Number($('nmeses').value) || 4))); pintar(); };
+  $('monto').oninput = pintar; pintar();
+  $('volver').onclick = () => verAcuerdos();
+  $('enviar').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto');
+    this.disabled = true; this.textContent = 'Enviando…';
+    try {
+      await srv('crearAcuerdo', TOKEN, { nombre: $('nombre').value, correo: $('correo').value, area: $('area').value, zona: '', nivel: $('nivel').value,
+        cargo: $('cargo').value, alcance: $('alcance').value, partida: $('partida').value, monto: $('monto').value, plan: plan });
+      ACU_TAB = 'esperando';
+      verAcuerdos('Acuerdo enviado a ' + $('correo').value + '.');
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Enviar acuerdo'; }
+  };
+}
+
+/* ───────── Ejecutivo · Pagos ───────── */
+let PAG_TAB = 'pagar';
+async function verPagos(tab) {
+  if (tab) PAG_TAB = tab;
+  marcarNav('pagos');
+  app.innerHTML = cabecera('Pagos', 'Solo Isis y Ronald') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  let R;
+  try { R = await srv('pagosResumen', TOKEN); } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  const tabs = [['aprobar', 'Por aprobar', R.porAprobar.length], ['pagar', 'Por pagar', R.porPagar.length], ['calendario', 'Calendario', R.programadas.length], ['historial', 'Historial', R.historial.length]];
+  const itPagar = (s, i) => `<div class="it"><div><div class="t">${esc(s.proveedor || s.item)}</div><div class="sub">${esc(s.descripcion)}</div></div>
+      <div class="sub">${esc(s.metodo || '—')}<br>Aprobada ${esc(s.fechaAprob)}</div><div class="m">${usd(s.monto)}</div><button class="mini" data-pg="${i}">Registrar pago</button></div>`;
+  const itAprobar = (s, i) => { const c = s.categoriaInfo; return `<div class="it" style="grid-template-columns:1.6fr 1.2fr .7fr auto"><div><div class="t">${esc(s.item)}</div><div class="sub">${esc(s.descripcion)}</div><div class="sub" style="font-size:12px">${esc(s.correo)} · ${esc(s.fecha)} · A quién: ${esc(s.proveedor || '—')}${s.factura ? ` · <a href="${esc(s.factura)}" target="_blank">Factura</a>` : ''}</div></div>
+      <div class="sub">${c ? `${esc(s.categoria)} · libre ${fUSD(c.libre)}<br><b style="color:${c.libre - s.monto < 0 ? 'var(--rojo)' : '#000'}">Si apruebas: ${fUSD(c.libre - s.monto)}</b>` : esc(s.categoria)}</div>
+      <div class="m">${usd(s.monto)}</div><div style="display:flex;gap:6px"><button class="mini linea" data-dec="${i}" data-a="0">Rechazar</button><button class="mini" style="background:#000;color:#fff;border-color:#000" data-dec="${i}" data-a="1">Aprobar</button></div></div>`; };
+  const itCal = s => `<div class="cuota"><span class="dot">${esc((s.descripcion.match(/Cuota (\d+)/) || ['', '·'])[1])}</span><div><div class="t" style="font-size:14px">${esc(s.proveedor)}</div><div class="sub">${esc(s.necesario)} · ${esc(s.descripcion.split(' · ')[0])}</div></div><div class="m" style="font-size:16px">${usd(s.monto)}</div></div>`;
+  const itHist = p => `<div class="it"><div><div class="t">${esc(p.partida)}</div><div class="sub">${esc(p.detalle)}</div></div><div class="sub">${esc(p.fecha)}<br>${esc(p.forma)}${p.tasa ? ' · tasa ' + esc(p.tasa) : ''}</div><div class="m">${usd(p.monto)}</div>${p.comprobante ? `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" target="_blank" href="${esc(p.comprobante)}">Comprobante</a>` : '<span></span>'}</div>`;
+  const cuerpo = {
+    aprobar: R.porAprobar.length ? R.porAprobar.map(itAprobar).join('') : '<div class="sub">No hay pedidos por aprobar.</div>',
+    pagar: R.porPagar.length ? R.porPagar.map(itPagar).join('') + '<div class="sub" style="font-size:12px">Al registrar: forma de pago, tasa del día si es en Bs, comisión y comprobante.</div>' : '<div class="sub">No hay pagos pendientes.</div>',
+    calendario: R.programadas.length ? R.programadas.map(itCal).join('') : '<div class="sub">No hay cuotas programadas.</div>',
+    historial: R.historial.length ? R.historial.map(itHist).join('') : '<div class="sub">Todavía no hay pagos registrados.</div>'
+  }[PAG_TAB];
+  const cal = R.porPagar.map(s => `<div class="cuota"><span class="dot on">!</span><div><div class="t" style="font-size:14px">${esc(s.proveedor)}</div><div class="sub">Aprobada · pagar ya</div></div><div class="m" style="font-size:16px">${usd(s.monto)}</div></div>`).join('') + R.programadas.slice(0, 6).map(itCal).join('');
+  main.innerHTML = `<div class="kpis k4">${kpi('En caja', fUSD(R.caja), 'Recibido ' + fUSD(R.recibido) + ' · pagado ' + fUSD(R.pagado))}${kpi('Por aprobar', R.porAprobar.length, 'Pedidos de los directivos de área')}${kpi('Por pagar ya', fUSD(R.totalPorPagar), R.porPagar.length + (R.porPagar.length === 1 ? ' pago aprobado' : ' pagos aprobados'), R.porPagar.length > 0)}${kpi('Próximos 30 días', fUSD(R.totalProximos), R.nProximos + (R.nProximos === 1 ? ' cuota programada' : ' cuotas programadas'))}</div>
+    <div class="zchips">${tabs.map(t => `<button data-tab="${t[0]}" class="${t[0] === PAG_TAB ? 'activo' : ''}">${t[1]} · ${t[2]}</button>`).join('')}</div>
+    <div class="${PAG_TAB === 'pagar' || PAG_TAB === 'aprobar' ? 'grid2e' : ''}"><div class="tarjeta lst">${cuerpo}</div>
+      ${PAG_TAB === 'pagar' || PAG_TAB === 'aprobar' ? `<div class="tarjeta"><h2>Calendario de cuotas</h2>${cal || '<div class="sub">Nada programado.</div>'}</div>` : ''}</div>`;
+  main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => verPagos(b.dataset.tab));
+  main.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => formularioPago(R.porPagar[b.dataset.pg], R.formas));
+  main.querySelectorAll('[data-dec]').forEach(b => b.onclick = async function () {
+    const s = R.porAprobar[this.dataset.dec], ok = this.dataset.a === '1';
+    const nota = ok ? '' : (prompt('Motivo del rechazo (opcional):') || '');
+    main.querySelectorAll('button').forEach(x => x.disabled = true);
+    try { await srv('decidirSolicitud', TOKEN, s.id, ok, nota); arrancarSilencioso('pagos'); }
+    catch (e) { alertar(main, e.message); main.querySelectorAll('button').forEach(x => x.disabled = false); }
+  });
+}
+
+/* ───────── Ejecutivo · Presupuesto ───────── */
+let PRES = null, PRES_GRUPO = '';
+async function verPresupuesto(mensaje) {
+  marcarNav('presupuesto');
+  app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  try { PRES = await srv('presupuestoDatos', TOKEN); } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
+  pintarPresupuesto(mensaje);
+}
+function pintarPresupuesto(mensaje) {
+  const P = PRES, T = P.total, main = app.querySelector('main');
+  const libre = T.presupuesto - T.comprometido;
+  const filaG = g => `<tr class="click" data-g="${esc(g.grupo)}"><td><b>${esc(g.grupo)}</b> <span class="sub" style="font-size:11px">${PRES_GRUPO === g.grupo ? '▲' : '▼'}</span></td><td>${fUSD(g.presupuesto)}</td><td>${fUSD(g.comprometido)}</td><td>${fUSD(g.pagado)}</td><td><b>${fUSD(g.libre)}</b></td></tr>` +
+    (PRES_GRUPO === g.grupo ? P.partidas.filter(p => p.grupo === g.grupo).map(p => `<tr class="sub2"><td style="padding-left:18px"><span class="sub" style="font-size:11px">${esc(p.id)}</span> ${esc(p.concepto || p.categoria)}<div class="sub" style="font-size:11px">${esc(p.proveedor || '')}${p.condicion ? ' · ' + esc(p.condicion) : ''}</div></td><td>${fUSD(p.presupuesto)}</td><td>${fUSD(p.comprometido)}</td><td>${fUSD(p.pagado)}</td><td><button class="enlace" data-ed="${esc(p.id)}" style="font-size:12px">Editar</button></td></tr>`).join('') + (g.grupo === 'Producción' || g.grupo === 'Comunicaciones' || g.grupo === 'Registro Audiovisual' ? `<tr class="sub2"><td colspan="5" class="sub" style="font-size:12px;padding-left:18px">Lo de las zonas se edita en la hoja Zonas.</td></tr>` : '') : '');
+  main.innerHTML = `${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}
+    <div class="fila" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+      <a class="mini linea" style="text-decoration:none;display:flex;align-items:center" target="_blank" href="https://docs.google.com/spreadsheets/d/12oMjvzBvniNCN0V8VWFfW2ewxik45y3nnXgydsTqB9Y/edit#gid=3">Abrir el sheet</a>
+      <button class="mini linea" id="hist">Historial de cambios</button>
+      <button class="mini linea" id="infF">Exportar informe</button><button class="mini linea" id="infI">Informe interno</button>
+      <button class="mini" style="background:#000;color:#fff;border-color:#000" id="mover">Mover dinero</button></div>
+    <div id="msgInf"></div>
+    <div class="caja" style="gap:12px"><div class="cab"><span>Aprobado · ${fUSD(T.presupuesto)} USD</span><span class="sub" style="font-size:12px;text-transform:none;letter-spacing:0">El total no sube: lo que se mueve sale de otra partida</span></div>
+      <div class="presu"><span style="width:${T.presupuesto ? T.pagado / T.presupuesto * 100 : 0}%;background:#000"></span><span style="width:${T.presupuesto ? (T.comprometido - T.pagado) / T.presupuesto * 100 : 0}%;background:#FF4800"></span></div>
+      <div class="kpis k4" style="gap:10px"><div><div class="sub" style="font-size:12px">■ Pagado</div><div class="big">${fUSD(T.pagado)}</div></div><div><div class="sub" style="font-size:12px;color:#FF4800">■ Comprometido</div><div class="big">${fUSD(T.comprometido)}</div></div>
+        <div><div class="sub" style="font-size:12px">Libre</div><div class="big">${fUSD(libre)}</div></div><div><div class="sub" style="font-size:12px">Sin partida</div><div class="big">${fUSD(P.porRepartir)}</div></div></div></div>
+    <div class="grid2e">
+      <div class="tarjeta"><h2>Por grupo</h2><table class="tabla"><tr><th>Grupo</th><th>Presupuesto</th><th>Comprometido</th><th>Pagado</th><th>Libre</th></tr>
+        ${P.grupos.map(filaG).join('')}<tr class="tot"><td>Total</td><td>${fUSD(T.presupuesto)}</td><td>${fUSD(T.comprometido)}</td><td>${fUSD(T.pagado)}</td><td>${fUSD(libre)}</td></tr></table>
+        <div class="sub" style="font-size:12px">Toca un grupo para ver sus partidas y editarlas.</div></div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="tarjeta"><h2>Desembolsos del financiador</h2>
+          ${P.desembolsos.map(d => `<div class="cuota"><span class="dot ${d.recibido ? 'on' : ''}">${d.n}</span><div><div class="t" style="font-size:14px">${esc(d.fecha || 'Sin fecha')}</div><div class="sub">${d.recibido ? 'Pedido ' + fUSD(d.pedido) + (d.tasa ? ' · tasa ' + esc(String(Math.round(d.tasa * 100) / 100).replace('.', ',')) : '') : 'Por recibir'} · <button class="enlace" data-des="${d.n}" style="font-size:12px">Editar</button></div></div><div class="m" style="font-size:16px">${fUSD(d.recibido || d.pedido)}</div></div>`).join('')}</div>
+        ${P.desembolsos[0] && P.desembolsos[0].nota ? `<div class="nota">${esc(P.desembolsos[0].nota)}</div>` : ''}
+        <div class="tarjeta"><h2>Últimos cambios</h2>${P.movimientos.length ? P.movimientos.slice(0, 4).map(m => `<div class="cuota"><span class="dot on">↔</span><div><div class="t" style="font-size:14px">${esc(m.fecha)} · ${esc(m.quien)}</div><div class="sub">${esc(m.de)} → ${esc(m.a)} · ${esc(m.motivo)}</div></div><div class="m" style="font-size:16px">${fUSD(m.monto)}</div></div>`).join('') : '<div class="sub">Todavía no hay cambios hechos desde la app.</div>'}</div>
+      </div></div>`;
+  conectarSalir();
+  main.querySelectorAll('[data-g]').forEach(r => r.onclick = () => { PRES_GRUPO = PRES_GRUPO === r.dataset.g ? '' : r.dataset.g; pintarPresupuesto(); });
+  main.querySelectorAll('[data-ed]').forEach(b => b.onclick = e => { e.stopPropagation(); editarPartidaUI(P.partidas.find(p => p.id === b.dataset.ed)); });
+  main.querySelectorAll('[data-des]').forEach(b => b.onclick = () => editarDesembolsoUI(P.desembolsos[b.dataset.des - 1]));
+  document.getElementById('mover').onclick = () => moverDineroUI();
+  document.getElementById('hist').onclick = () => historialCambiosUI();
+  const exportar = async (tipo, btn) => {
+    const caja = document.getElementById('msgInf'); btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Generando…';
+    try { const r = await srv('exportarInforme', TOKEN, tipo); caja.innerHTML = `<div class="ok">Listo: <a href="${esc(r.url)}" target="_blank">${esc(r.nombre)}</a> · guardado en Drive, 07 Registro.</div>`; }
+    catch (e) { caja.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+    btn.disabled = false; btn.textContent = txt;
+  };
+  document.getElementById('infF').onclick = function () { exportar('financiador', this); };
+  document.getElementById('infI').onclick = function () { exportar('interno', this); };
+}
+
+function opcionesPartida(sel, excluir) {
+  return PRES.partidas.filter(p => p.id !== excluir).map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.id)} · ${esc(p.grupo)} · ${esc(p.concepto || p.categoria)}</option>`).join('');
+}
+function libreDe(p) { return p ? p.presupuesto - Math.max(p.comprometido, p.pagado) : 0; }
+
+function moverDineroUI() {
+  marcarNav('presupuesto');
+  app.innerHTML = cabecera('Mover dinero', 'Presupuesto') + '<main></main>';
+  conectarSalir();
+  const main = app.querySelector('main'), P = PRES;
+  const pr = P.partidas.find(p => p.categoria === 'Por repartir');
+  main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:14px">
+      <div><label>Sale de</label><select id="de">${opcionesPartida(pr ? pr.id : '')}</select><div class="sub" id="libDe" style="font-size:12px;margin-top:4px"></div></div>
+      <div><label>Va a</label><select id="a"><option value="">Elige</option>${opcionesPartida('')}</select><div class="sub" id="libA" style="font-size:12px;margin-top:4px"></div></div>
+      <div><label>Cuánto (USD)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      <div><label>Por qué</label><textarea id="motivo" placeholder="Ej.: la cotización de pintura llegó en 23.000"></textarea></div>
+      <div class="sub" style="font-size:12px">También puedes editar una partida directo desde la tabla: si bajas su monto, lo que sobra vuelve a Por repartir.</div></div>
+    <div style="display:flex;flex-direction:column;gap:16px"><div class="tarjeta" id="queda"></div><p class="alerta oculto" id="err"></p>
+      <button class="boton" id="ok">Confirmar</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
+  const $ = id => document.getElementById(id);
+  const pintar = () => {
+    const de = P.partidas.find(p => p.id === $('de').value), a = P.partidas.find(p => p.id === $('a').value), m = Number($('monto').value) || 0;
+    $('libDe').textContent = de ? 'Tiene ' + fUSD(de.presupuesto) + ' · libres ' + fUSD(libreDe(de)) : '';
+    $('libA').textContent = a ? 'Tiene ' + fUSD(a.presupuesto) : '';
+    $('queda').innerHTML = `<h2>Así queda</h2><table class="tabla"><tr><th>Partida</th><th>Antes</th><th>Después</th></tr>
+      ${de ? `<tr><td><b>${esc(de.concepto || de.categoria)}</b></td><td>${fUSD(de.presupuesto)}</td><td><b>${fUSD(de.presupuesto - m)}</b></td></tr>` : ''}
+      ${a ? `<tr><td><b>${esc(a.concepto || a.categoria)}</b></td><td>${fUSD(a.presupuesto)}</td><td><b>${fUSD(a.presupuesto + m)}</b></td></tr>` : ''}
+      <tr class="tot"><td>Total del festival</td><td>${fUSD(P.total.presupuesto)}</td><td>${fUSD(P.total.presupuesto)}</td></tr></table>
+      ${de && m > libreDe(de) ? `<div class="alerta">Esa partida solo tiene ${fUSD(libreDe(de))} libres.</div>` : '<div class="sub" style="font-size:12px">El total no cambia. Ninguna partida queda por debajo de lo comprometido.</div>'}`;
+  };
+  ['de', 'a', 'monto'].forEach(id => $(id).oninput = $(id).onchange = pintar); pintar();
+  $('volver').onclick = () => verPresupuesto();
+  $('ok').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
+    try { PRES = await srv('moverDinero', TOKEN, $('de').value, $('a').value, $('monto').value, $('motivo').value); marcarNav('presupuesto'); app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main></main>'; pintarPresupuesto('Movimiento guardado.'); }
+    catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Confirmar'; }
+  };
+}
+
+function editarPartidaUI(p) {
+  marcarNav('presupuesto');
+  app.innerHTML = cabecera(p.concepto || p.categoria, 'Presupuesto · ' + p.id) + '<main></main>';
+  conectarSalir();
+  const main = app.querySelector('main'), pr = PRES.partidas.find(x => x.categoria === 'Por repartir');
+  const esPR = p.categoria === 'Por repartir';
+  main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:14px">
+      <div class="sub">${esc(p.grupo)} · ${esc(p.categoria)} · comprometido ${fUSD(p.comprometido)} · pagado ${fUSD(p.pagado)}</div>
+      <div><label>Monto asignado (USD)</label><input id="monto" type="number" step="0.01" value="${p.presupuesto}" ${esPR ? 'disabled' : ''}>
+        <div class="sub" style="font-size:12px;margin-top:4px">${esPR ? 'Por repartir se ajusta sola cuando editas otras partidas o mueves dinero.' : 'Si subes el monto, la diferencia sale de Por repartir (tiene ' + fUSD(pr ? pr.presupuesto : 0) + '). Si lo bajas, vuelve ahí.'}</div></div>
+      <div><label>Por qué (si cambias el monto)</label><textarea id="motivo"></textarea></div>
+      <div><label>Proveedor o persona</label><input id="prov" value="${esc(p.proveedor || '')}"></div>
+      <div><label>Condición de pago</label><input id="cond" value="${esc(p.condicion || '')}"></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px"><div class="tarjeta" id="queda"></div><p class="alerta oculto" id="err"></p>
+      <button class="boton" id="ok">Guardar</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
+  const $ = id => document.getElementById(id);
+  const pintar = () => {
+    const nuevo = Number($('monto').value) || 0, d = nuevo - p.presupuesto;
+    $('queda').innerHTML = `<h2>Así queda</h2><table class="tabla"><tr><th>Partida</th><th>Antes</th><th>Después</th></tr>
+      <tr><td><b>${esc(p.concepto || p.categoria)}</b></td><td>${fUSD(p.presupuesto)}</td><td><b>${fUSD(nuevo)}</b></td></tr>
+      ${pr && !esPR ? `<tr><td><b>Por repartir</b></td><td>${fUSD(pr.presupuesto)}</td><td><b>${fUSD(pr.presupuesto - d)}</b></td></tr>` : ''}
+      <tr class="tot"><td>Total del festival</td><td>${fUSD(PRES.total.presupuesto)}</td><td>${fUSD(PRES.total.presupuesto)}</td></tr></table>
+      ${nuevo < Math.max(p.comprometido, p.pagado) ? `<div class="alerta">No puede quedar por debajo de lo comprometido (${fUSD(Math.max(p.comprometido, p.pagado))}).</div>` : pr && d > pr.presupuesto ? `<div class="alerta">Por repartir no alcanza. Usa "Mover dinero" desde otra partida.</div>` : ''}`;
+  };
+  $('monto').oninput = pintar; pintar();
+  $('volver').onclick = () => verPresupuesto();
+  $('ok').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
+    try { PRES = await srv('editarPartida', TOKEN, p.id, { monto: esPR ? '' : $('monto').value, motivo: $('motivo').value, proveedor: $('prov').value, condicion: $('cond').value }); PRES_GRUPO = p.grupo; marcarNav('presupuesto'); app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main></main>'; pintarPresupuesto('Partida actualizada.'); }
+    catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar'; }
+  };
+}
+
+function editarDesembolsoUI(d) {
+  marcarNav('presupuesto');
+  app.innerHTML = cabecera('Desembolso ' + d.n, 'Presupuesto · Desembolsos') + '<main></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:14px">
+      <div class="sub">Pedido al financiador: <b>${fUSD(d.pedido)} USD</b></div>
+      <div><label>Fecha</label><input id="fecha" value="${esc(d.fecha)}" placeholder="Ej.: Recibido el 23 dic 2026"></div>
+      <div class="dos"><div><label>Dólares recibidos para GLYFOS</label><input id="usd" type="number" step="0.01" value="${d.recibido || ''}"></div>
+        <div><label>Bolívares recibidos</label><input id="bs" type="number" step="0.01" value="${d.bs || ''}"></div></div>
+      <div class="sub" id="tasa" style="font-size:13px"></div>
+      <div><label>Nota</label><textarea id="nota">${esc(d.nota || '')}</textarea></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px"><p class="alerta oculto" id="err"></p><button class="boton" id="ok">Guardar</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
+  const $ = id => document.getElementById(id);
+  const pintar = () => { const u = Number($('usd').value), b = Number($('bs').value); $('tasa').textContent = u > 0 && b > 0 ? 'Tasa resultante: ' + (b / u).toFixed(2).replace('.', ',') + ' Bs por USD' : ''; };
+  $('usd').oninput = $('bs').oninput = pintar; pintar();
+  $('volver').onclick = () => verPresupuesto();
+  $('ok').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
+    try { PRES = await srv('editarDesembolso', TOKEN, d.n, { fecha: $('fecha').value, recibido: $('usd').value, bs: $('bs').value, nota: $('nota').value }); marcarNav('presupuesto'); app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main></main>'; pintarPresupuesto('Desembolso actualizado.'); }
+    catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar'; }
+  };
+}
+
+function historialCambiosUI() {
+  marcarNav('presupuesto');
+  app.innerHTML = cabecera('Historial de cambios', 'Presupuesto') + '<main></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  main.innerHTML = `<div class="tarjeta">${PRES.movimientos.length ? `<table class="tabla"><tr><th>Fecha</th><th>Quién</th><th>Sale de</th><th>Va a</th><th>Monto</th><th>Motivo</th></tr>${PRES.movimientos.map(m => `<tr><td>${esc(m.fecha)}</td><td>${esc(m.quien)}</td><td>${esc(m.de)}</td><td>${esc(m.a)}</td><td><b>${fUSD(m.monto)}</b></td><td>${esc(m.motivo)}</td></tr>`).join('')}</table>` : '<div class="sub">Todavía no hay cambios.</div>'}</div>
+    <button class="enlace" id="volver">Volver</button>`;
+  document.getElementById('volver').onclick = () => verPresupuesto();
+}
+
 </script>
 </body>
 </html>
