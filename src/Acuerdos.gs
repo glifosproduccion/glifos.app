@@ -1053,7 +1053,25 @@ function registrarGasto(token, d, archivo) {
   const tasa = Number(d.tasa);
   if (!(tasa > 0)) throw new Error('Escribe la tasa del día.');
   let nombre = '', carpeta = 'Gastos directos';
-  if (String(d.origen).charAt(0) === 'Z') {
+  if (d.origen === 'NUEVO') {
+    const cat = String(d.categoria || '');
+    if (!cat || !mapaCategorias_()[cat] || cat === 'Por repartir') throw new Error('Elige en qué categoría encaja el gasto.');
+    const pr = leerPartidas_().filter(function (p) { return p.categoria === 'Por repartir'; })[0];
+    if (pr && monto > pr.presupuesto + 0.001) throw new Error('Sin asignar solo tiene ' + pr.presupuesto + ' USD.');
+    const item = String(d.concepto).trim();
+    conBloqueo_(function () {
+      const hz = hoja_('Zonas');
+      const c = hz.getRange(17, 3, 184, 1).getValues();
+      let ult = 16; for (let i = 0; i < c.length; i++) if (c[i][0] !== '') ult = 17 + i;
+      const fila = ult + 1;
+      hz.getRange(fila, 1, 1, 8).setValues([['Central', 'Operación', item, 1, 'unidad', '', monto, 'Por unidad']]);
+      hz.getRange(fila, 10, 1, 3).setValues([['Confirmado', monto, new Date()]]);
+      hz.getRange(fila, 14, 1, 2).setValues([['Creado al registrar un gasto (sale de Sin asignar)', cat]]);
+    });
+    SpreadsheetApp.flush();
+    nombre = 'Central · ' + item; carpeta = cat;
+    registrarMovimiento_(yo, 'Sin asignar', cat + ' · ' + item + ' (nuevo)', monto, 'Gasto nuevo fuera del presupuesto');
+  } else if (String(d.origen).charAt(0) === 'Z') {
     const f = hoja_('Zonas').getRange(Number(String(d.origen).slice(1)), 1, 1, 15).getValues()[0];
     if (!f[2]) throw new Error('No encontré el ítem.');
     nombre = f[0] + ' · ' + f[2]; carpeta = f[14] || carpeta;

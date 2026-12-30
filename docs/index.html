@@ -1689,11 +1689,14 @@ async function formularioGasto(formas) {
   (PRES.zonas || []).forEach(z => { const k = z.categoria + '|' + z.item; if (!zm[k]) zm[k] = { grupo: grupoDeCategoria(z.categoria), nombre: (t => t.charAt(0).toUpperCase() + t.slice(1))(z.item.replace(/^Conversatorio:\s*/i, '')), monto: 0, lugares: [] }; zm[k].monto += z.monto; zm[k].lugares.push({ id: z.id, zona: z.zona }); });
   Object.values(zm).filter(o => o.monto > 0).forEach(o => orig.push(Object.assign(o, { key: o.lugares.map(l => l.id).join(',') })));
   const gruposG = [...new Set(orig.map(o => o.grupo))];
-  const origenes = `<option value="">Elige</option>` + gruposG.map(g => `<optgroup label="${esc(g)}">` + orig.filter(o => o.grupo === g).map(o => `<option value="${esc(o.key)}">${esc(o.nombre)} · ${fUSD(o.monto)}</option>`).join('') + '</optgroup>').join('');
+  const origenes = `<option value="">Elige</option>` + gruposG.map(g => `<optgroup label="${esc(g)}">` + orig.filter(o => o.grupo === g).map(o => `<option value="${esc(o.key)}">${esc(o.nombre)} · ${fUSD(o.monto)}</option>`).join('') + '</optgroup>').join('') + '<option value="NUEVO">+ Nuevo gasto que no está en el presupuesto</option>';
+  const pr0 = PRES.partidas.find(p => p.categoria === 'Por repartir'), sinAsig = pr0 ? pr0.presupuesto : 0;
+  const cats = PRES.grupos.filter(g => g.grupo !== 'Por repartir' && g.grupo !== 'Gestión').map(g => `<optgroup label="${esc(g.grupo)}">` + g.categorias.map(c => `<option>${esc(c.categoria)}</option>`).join('') + '</optgroup>').join('');
   main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:12px"><h2>Registrar gasto</h2>
       <div><label for="gf">Fecha</label><input id="gf" type="date" value="${hoy}"></div>
       <div><label for="gc">Qué se pagó</label><input id="gc" placeholder="Ej.: notaría del acta constitutiva"></div>
       <div><label for="go">Sale de</label><select id="go">${origenes}</select><div class="sub" id="gol" style="font-size:12px;margin-top:4px"></div></div>
+      <div id="gnuevo" class="oculto" style="background:#FFE4D6;padding:10px 12px;display:flex;flex-direction:column;gap:8px"><div><label for="gcat">¿En qué categoría encaja?</label><select id="gcat"><option value="">Elige</option>${cats}</select></div><div class="sub" id="gnt" style="color:#000;font-size:12px"></div></div>
       <div id="glugarCaja" class="oculto"><label for="glugar">¿En qué lugar?</label><select id="glugar"></select></div>
       <div class="dos"><div><label for="gm">Monto (USD)</label><input id="gm" type="number" inputmode="decimal" min="0" step="0.01"></div>
         <div><label for="gp">Forma de pago</label><select id="gp">${formas.map(f => `<option>${esc(f)}</option>`).join('')}</select></div></div>
@@ -1708,19 +1711,21 @@ async function formularioGasto(formas) {
   pintarTasas($('tasasCaja'), v => { $('gt').value = v; calc(); });
   const calc = () => {
     $('gbs').textContent = $('gm').value && $('gt').value ? usd(Number($('gm').value) * Number($('gt').value)) + ' Bs' : '—';
-    const o = orig.find(x => x.key === $('go').value);
+    const o = orig.find(x => x.key === $('go').value), nuevo = $('go').value === 'NUEVO', mm = Number($('gm').value) || 0;
     $('gol').textContent = o ? 'Disponible ' + fUSD(o.monto) : '';
+    $('gnuevo').classList.toggle('oculto', !nuevo);
+    if (nuevo) $('gnt').textContent = 'Se crea el ítem "' + ($('gc').value || 'lo que se pagó') + '"' + ($('gcat').value ? ' en ' + $('gcat').value : '') + ' y ' + (mm ? 'los ' + fUSD(mm) : 'el monto') + ' sale de Sin asignar (' + fUSD(sinAsig) + (mm ? ' → ' + fUSD(sinAsig - mm) : '') + '). El total no sube.';
     const multi = o && o.lugares.length > 1;
     $('glugarCaja').classList.toggle('oculto', !multi);
     if (multi && $('glugar').dataset.k !== o.key) { $('glugar').dataset.k = o.key; $('glugar').innerHTML = o.lugares.map(l => `<option value="${esc(l.id)}">${l.zona === 'Central' ? 'Todo el festival' : esc(l.zona)}</option>`).join(''); }
   };
-  ['gm', 'gt', 'go'].forEach(id => $(id).oninput = $(id).onchange = calc);
+  ['gm', 'gt', 'go', 'gc', 'gcat'].forEach(id => $(id).oninput = $(id).onchange = calc);
   $('volver').onclick = () => verPagos('historial');
   $('guardar').onclick = async function () {
     const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
     try {
       const archivo = await leerArchivo($('gcomp'));
-      await srv('registrarGasto', TOKEN, { fecha: $('gf').value, concepto: $('gc').value, origen: (o => o && o.lugares.length > 1 ? $('glugar').value : (o && o.lugares.length === 1 ? o.lugares[0].id : $('go').value))(orig.find(x => x.key === $('go').value)), monto: $('gm').value, forma: $('gp').value, tasa: $('gt').value, comision: $('gcom').value, nota: $('gn').value }, archivo);
+      await srv('registrarGasto', TOKEN, { fecha: $('gf').value, concepto: $('gc').value, categoria: $('gcat').value, origen: (o => o && o.lugares.length > 1 ? $('glugar').value : (o && o.lugares.length === 1 ? o.lugares[0].id : $('go').value))(orig.find(x => x.key === $('go').value)), monto: $('gm').value, forma: $('gp').value, tasa: $('gt').value, comision: $('gcom').value, nota: $('gn').value }, archivo);
       verPagos('historial');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar gasto'; }
   };
