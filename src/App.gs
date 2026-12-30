@@ -242,8 +242,8 @@ function registrarPago(token, id, pago, archivo) {
   if (s.estado !== 'Aprobada') throw new Error('Esta solicitud no está aprobada o ya se pagó.');
   const esCuota = s.tipo === TIPO_CUOTA;
 
-  const enlace = guardarArchivo_(archivo, '04 Pagos y comprobantes', s.categoria || 'Sin categoría',
-                                 'Comprobante ' + s.item);
+  const egr = siguienteEgreso_();
+  const enlace = guardarEgreso_(archivo, egr, new Date(), (s.proveedor || s.item) + ' ' + String(s.descripcion || '').split(' · ')[0], s.categoria || 'Sin categoría');
   conBloqueo_(function () {
     const pagos = hoja_('Pagos');
     const fila = primeraFilaLibrePagos_(pagos);
@@ -252,6 +252,7 @@ function registrarPago(token, id, pago, archivo) {
     pagos.getRange(fila, 4, 1, 4).setValues([['Salida', s.monto, pago.forma, usaTasa ? tasa : '']]); // D–G
     pagos.getRange(fila, 9, 1, 3).setValues([[s.aprobo || yo.correo, enlace, 'Solicitud ' + s.id + ' · ' + s.descripcion]]); // I–K
     if (Number(pago.comision) > 0) pagos.getRange(fila, 14).setValue(Number(pago.comision)); // N
+    pagos.getRange(fila, 15).setValue('EGR ' + egr); // O
     const hs = hoja_('Solicitudes');
     hs.getRange(filaSolicitud_(id), S.ESTADO).setValue('Pagada');
     if (esCuota) marcarCuotaPagada_(id, enlace);

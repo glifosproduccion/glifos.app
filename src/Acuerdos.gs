@@ -541,10 +541,10 @@ function pagosResumen(token) {
 function leerPagos_() {
   const h = hoja_('Pagos'), ult = h.getLastRow();
   if (ult < 10) return [];
-  return h.getRange(10, 1, ult - 9, 14).getValues().filter(function (f) { return f[0] instanceof Date && f[3] === 'Salida'; })
+  return h.getRange(10, 1, ult - 9, 15).getValues().filter(function (f) { return f[0] instanceof Date && f[3] === 'Salida'; })
     .map(function (f) {
       return { fecha: Utilities.formatDate(f[0], 'America/Caracas', 'dd/MM/yyyy'), partida: f[1], monto: Number(f[4]) || 0,
-               forma: f[5], tasa: f[6], bs: f[7], aprobo: f[8], comprobante: f[9], detalle: f[10], comision: Number(f[13]) || 0 };
+               forma: f[5], tasa: f[6], bs: f[7], aprobo: f[8], comprobante: f[9], detalle: f[10], comision: Number(f[13]) || 0, egr: f[14] || '' };
     });
 }
 
@@ -1081,7 +1081,8 @@ function registrarGasto(token, d, archivo) {
     nombre = p.nombre; carpeta = p.categoria || carpeta;
   }
   const fecha = d.fecha ? new Date(d.fecha + 'T12:00:00') : new Date();
-  const enlace = archivo && archivo.base64 ? guardarArchivo_(archivo, '04 Pagos y comprobantes', carpeta, 'Gasto ' + String(d.concepto).slice(0, 40)) : '';
+  const egr = siguienteEgreso_();
+  const enlace = archivo && archivo.base64 ? guardarEgreso_(archivo, egr, fecha, String(d.concepto).trim(), carpeta) : '';
   conBloqueo_(function () {
     const pagos = hoja_('Pagos');
     const fila = primeraFilaLibrePagos_(pagos);
@@ -1089,6 +1090,7 @@ function registrarGasto(token, d, archivo) {
     pagos.getRange(fila, 4, 1, 4).setValues([['Salida', monto, d.forma, tasa]]);
     pagos.getRange(fila, 9, 1, 3).setValues([[yo.correo, enlace, 'Gasto directo · ' + String(d.concepto).trim() + (d.nota ? ' · ' + String(d.nota).trim() : '')]]);
     if (Number(d.comision) > 0) pagos.getRange(fila, 14).setValue(Number(d.comision));
+    pagos.getRange(fila, 15).setValue('EGR ' + egr);
   });
   return pagosResumen(token);
 }
@@ -1103,4 +1105,28 @@ function mapaNombres_() {
     if (f[2] && f[14]) m[f[0] + ' · ' + f[2]] = { grupo: (cat[f[14]] || {}).grupo || '', categoria: f[14] };
   });
   return m;
+}
+
+/** Correlativo interno de egresos: EGR 1, EGR 2… (columna O de Pagos). */
+function siguienteEgreso_() {
+  const h = hoja_('Pagos'), ult = h.getLastRow();
+  if (!h.getRange(9, 15).getValue()) h.getRange(9, 15).setValue('N.º de egreso');
+  if (ult < 10) return 1;
+  const v = h.getRange(10, 4, ult - 9, 12).getValues();
+  let max = 0, salidas = 0;
+  v.forEach(function (f) { if (f[0] === 'Salida') salidas++; const m = String(f[11] || '').match(/EGR\s*(\d+)/); if (m) max = Math.max(max, Number(m[1])); });
+  return Math.max(max, salidas) + 1;
+}
+
+/** Guarda el comprobante como "EGR 1_28/12/26_Nombre del egreso_Categoría". */
+function guardarEgreso_(archivo, n, fecha, nombre, categoria) {
+  const sub = function (padre, nombre) { const it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); };
+  const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const mes = Utilities.formatDate(fecha, 'America/Caracas', 'yyyy-MM') + ' ' + MESES[Number(Utilities.formatDate(fecha, 'America/Caracas', 'M')) - 1];
+  const carpeta = sub(sub(carpetaDeConfig_('04 Pagos y comprobantes'), 'Egresos'), mes);
+  const ext = (String(archivo.name || '').match(/\.[A-Za-z0-9]+$/) || [''])[0];
+  const limpio = function (t) { return String(t || '').replace(/[\\:*?"<>|_]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const base = 'EGR ' + n + '_' + Utilities.formatDate(fecha, 'America/Caracas', 'dd/MM/yy') + '_' + limpio(nombre).slice(0, 60) + '_' + limpio(categoria);
+  const blob = Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream', base + ext);
+  return carpeta.createFile(blob).getUrl();
 }
