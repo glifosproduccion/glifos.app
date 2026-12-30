@@ -353,12 +353,51 @@ async function llamar(fn, args) {
   if (!r.ok) throw new Error(r.error || 'Algo salió mal.');
   return r.data;
 }
-function srv(fn) {
-  const args = Array.prototype.slice.call(arguments, 1);
+/* Lo último cargado se muestra al instante y se actualiza por detrás. */
+const LECTURAS = ['iniciar', 'presupuestoDatos', 'pagosResumen', 'listarMuros', 'listarArtistas', 'listarPerfiles', 'listarRecursos', 'tasasHoy', 'inicioDatos', 'opcionesTareas', 'misSolicitudes', 'listarTareas', 'misTareas', 'acuerdosPorEnviar', 'listarAcuerdos'];
+const ES_LECTURA = /^(listar|opciones|iniciar|inicio|tasas|mis|por|comentarios|ver|presupuesto|pagos|pedir|verificar|exportar|generar|acuerdosPorEnviar)/;
+const FRESCO = {};
+let REPINTAR = null;
+function cacheLeer(k) { try { const v = localStorage.getItem('gly:' + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function cacheGuardar(k, v) { try { localStorage.setItem('gly:' + k, JSON.stringify(v)); } catch (e) { cacheBorrar(); } }
+function cacheBorrar() { try { Object.keys(localStorage).filter(k => k.indexOf('gly:') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {} for (const k in FRESCO) delete FRESCO[k]; }
+function avisoActualizando(si) {
+  let a = document.getElementById('actualizando');
+  if (!a) { a = document.createElement('div'); a.id = 'actualizando'; a.textContent = 'Actualizando…'; a.style.cssText = 'position:fixed;top:10px;right:12px;z-index:50;background:#000;color:#fff;font-size:11px;padding:4px 9px;letter-spacing:.04em;display:none'; document.body.appendChild(a); }
+  a.style.display = si ? 'block' : 'none';
+}
+let PENDIENTES = 0;
+function srvBruto(fn, args) {
   return llamar(fn, args).catch(function (e) {
-    if (String(e && e.message).indexOf('SESION') >= 0) { guardarToken(''); pantallaEntrada(); return new Promise(function () {}); }
+    if (String(e && e.message).indexOf('SESION') >= 0) { guardarToken(''); cacheBorrar(); pantallaEntrada(); return new Promise(function () {}); }
     throw e;
   });
+}
+function srv(fn) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  if (LECTURAS.indexOf(fn) < 0) {
+    return srvBruto(fn, args).then(function (d) { if (!ES_LECTURA.test(fn)) cacheBorrar(); return d; });
+  }
+  const k = fn + ':' + JSON.stringify(args);
+  const guardado = cacheLeer(k);
+  if (!guardado || FRESCO[k]) {
+    return srvBruto(fn, args).then(function (d) { cacheGuardar(k, d); FRESCO[k] = Date.now(); setTimeout(function () { delete FRESCO[k]; }, 20000); return d; });
+  }
+  const vista = VISTA;
+  let firma = '';
+  setTimeout(function () { const m = app.querySelector('main'); firma = m ? m.innerHTML : ''; }, 0);
+  PENDIENTES++; avisoActualizando(true);
+  srvBruto(fn, args).then(function (d) {
+    FRESCO[k] = Date.now(); setTimeout(function () { delete FRESCO[k]; }, 20000);
+    const cambio = JSON.stringify(d) !== JSON.stringify(guardado);
+    cacheGuardar(k, d);
+    const m = app.querySelector('main'), act = document.activeElement;
+    const escribiendo = act && /INPUT|TEXTAREA|SELECT/.test(act.tagName);
+    if (cambio && VISTA === vista && m && m.innerHTML === firma && !escribiendo) {
+      clearTimeout(REPINTAR); REPINTAR = setTimeout(function () { const y = window.scrollY; try { ir(VISTA); } catch (e) {} setTimeout(function () { window.scrollTo(0, y); }, 400); }, 150);
+    }
+  }).catch(function () {}).finally(function () { PENDIENTES--; if (PENDIENTES <= 0) { PENDIENTES = 0; avisoActualizando(false); } });
+  return Promise.resolve(guardado);
 }
 
 const usd = n => (Number(n) || 0).toLocaleString('es-VE', { maximumFractionDigits: 0 });

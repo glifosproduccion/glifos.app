@@ -54,11 +54,29 @@ function doPost(e) {
   try {
     const pedido = JSON.parse(e.postData.contents);
     if (API_PUBLICA.indexOf(pedido.fn) < 0) throw new Error('Función no disponible.');
-    salida = { ok: true, data: globalThis[pedido.fn].apply(null, pedido.args || []) };
+    salida = { ok: true, data: llamarConMemoria_(pedido.fn, pedido.args || []) };
   } catch (err) {
     salida = { ok: false, error: String(err && err.message || err) };
   }
   return ContentService.createTextOutput(JSON.stringify(salida)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* Memoria del servidor: presupuesto y pagos se guardan 5 minutos; cualquier cambio la borra. */
+const EN_MEMORIA = ['presupuestoDatos', 'pagosResumen'];
+const SOLO_LECTURA = /^(listar|opciones|iniciar|inicio|tasas|mis|por|comentarios|ver|presupuesto|pagos|pedir|verificar|exportar|generar|acuerdosPorEnviar)/;
+function llamarConMemoria_(fn, args) {
+  const cache = CacheService.getScriptCache();
+  if (EN_MEMORIA.indexOf(fn) >= 0) {
+    soloDireccion_(sesion_(args[0]));
+    const guardado = cache.get('api_' + fn);
+    if (guardado) return JSON.parse(guardado);
+    const data = globalThis[fn].apply(null, args);
+    try { cache.put('api_' + fn, JSON.stringify(data), 300); } catch (e) {}
+    return data;
+  }
+  const data = globalThis[fn].apply(null, args);
+  if (!SOLO_LECTURA.test(fn)) cache.removeAll(EN_MEMORIA.map(function (f) { return 'api_' + f; }));
+  return data;
 }
 
 /** Lo que ve la persona al abrir su acuerdo desde la página pública. */
