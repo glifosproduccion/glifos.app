@@ -1743,14 +1743,15 @@ function pintarPresupuesto(mensaje) {
     if (pres - comp > 0) r.push(fUSD(pres - comp) + ' reservado');
     return r.length ? r.join(' · ') : 'Sin monto';
   };
-  const linea = (titulo, monto, sub, extra, idEd) => `<div style="padding:10px 0;border-top:1px solid #E2E2E2">
+  const btnMv = k => k ? `<button class="mini" data-mv="${esc(k)}" style="margin-left:8px">Mover</button>` : '';
+  const linea = (titulo, monto, sub, extra, idEd, mv) => `<div style="padding:10px 0;border-top:1px solid #E2E2E2">
       <div class="fila" style="justify-content:space-between;gap:10px;align-items:baseline"><span style="font-size:14px">${titulo}</span><span style="font-size:15px;font-weight:600;white-space:nowrap">${fUSD(monto)}</span></div>
       ${sub ? `<div class="sub" style="font-size:12px;line-height:1.5">${sub}</div>` : ''}${extra || ''}
-      ${idEd ? `<button class="enlace" data-ed="${esc(idEd)}" style="font-size:12px;margin-top:4px">Editar</button>` : ''}</div>`;
+      ${idEd || mv ? `<div class="fila" style="justify-content:flex-start;align-items:center;margin-top:4px">${idEd ? `<button class="enlace" data-ed="${esc(idEd)}" style="font-size:12px">Editar</button>` : ''}${btnMv(mv)}</div>` : ''}</div>`;
   const partidasDe = cat => P.partidas.filter(p => p.categoria === cat && (p.presupuesto || p.comprometido || p.pagado));
   const zonasDe = cat => {
     const m = {};
-    (P.zonas || []).filter(z => z.categoria === cat).forEach(z => { const k = z.item; if (!m[k]) m[k] = { item: k, monto: 0, zonas: [], sinMonto: 0 }; m[k].monto += z.monto; m[k].zonas.push(z.zona); if (!z.monto) m[k].sinMonto++; });
+    (P.zonas || []).filter(z => z.categoria === cat).forEach(z => { const k = z.item; if (!m[k]) m[k] = { item: k, monto: 0, zonas: [], sinMonto: 0, ids: [] }; m[k].monto += z.monto; m[k].zonas.push(z.zona); if (!z.monto) m[k].sinMonto++; if (z.monto > 0 && !z.confirmado) m[k].ids.push(z.id); });
     return Object.values(m);
   };
   const detallePartida = p => [p.proveedor && p.proveedor !== 'Por definir' ? 'Proveedor o persona: ' + esc(p.proveedor) : '', p.condicion ? 'Condición: ' + esc(p.condicion) : '', estadoTxt(p.presupuesto, p.comprometido, p.pagado)].filter(Boolean).join('<br>');
@@ -1761,20 +1762,20 @@ function pintarPresupuesto(mensaje) {
     let h = fach.map(f => {
       const r = res.find(x => String(x.concepto || '').indexOf(f.proveedor) >= 0);
       const tot = f.presupuesto + (r ? r.presupuesto : 0), comp = f.comprometido + (r ? r.comprometido : 0), pag = f.pagado + (r ? r.pagado : 0);
-      return linea('<b>Fachada · ' + esc(f.proveedor) + '</b>', tot, esc(String(f.concepto || '').replace(/^Fachada · /, '')) + '<br>' + fUSD(f.presupuesto) + ' para el muro (pintura, equipo de altura, pasajes, hospedaje y honorario)' + (r ? ' + ' + fUSD(r.presupuesto) + ' de reserva' : '') + '<br>' + estadoTxt(tot, comp, pag), barra(tot, comp, pag), f.id);
+      return linea('<b>Fachada · ' + esc(f.proveedor) + '</b>', tot, esc(String(f.concepto || '').replace(/^Fachada · /, '')) + '<br>' + fUSD(f.presupuesto) + ' para el muro (pintura, equipo de altura, pasajes, hospedaje y honorario)' + (r ? ' + ' + fUSD(r.presupuesto) + ' de reserva' : '') + '<br>' + estadoTxt(tot, comp, pag), barra(tot, comp, pag), f.id, libreDe(f) > 0 ? f.id : '');
     }).join('');
     if (calle.length) {
       const c = calle[0], tot = calle.reduce((t, x) => t + x.presupuesto, 0) + resC.reduce((t, x) => t + x.presupuesto, 0);
       const comp = calle.concat(resC).reduce((t, x) => t + x.comprometido, 0), pag = calle.concat(resC).reduce((t, x) => t + x.pagado, 0);
-      h += linea('<b>Murales de calle</b>', tot, esc(c.concepto || '') + '<br>' + fUSD(c.presupuesto) + ' para los murales' + (resC.length ? ' + ' + fUSD(resC.reduce((t, x) => t + x.presupuesto, 0)) + ' de reserva' : '') + ' · ' + esc(c.proveedor || '') + '<br>' + estadoTxt(tot, comp, pag), barra(tot, comp, pag), c.id);
+      h += linea('<b>Murales de calle</b>', tot, esc(c.concepto || '') + '<br>' + fUSD(c.presupuesto) + ' para los murales' + (resC.length ? ' + ' + fUSD(resC.reduce((t, x) => t + x.presupuesto, 0)) + ' de reserva' : '') + ' · ' + esc(c.proveedor || '') + '<br>' + estadoTxt(tot, comp, pag), barra(tot, comp, pag), c.id, libreDe(c) > 0 ? c.id : '');
     }
-    h += otros.map(o => linea('<b>' + esc(o.concepto || o.categoria) + '</b>', o.presupuesto, estadoTxt(o.presupuesto, o.comprometido, o.pagado), '', o.id)).join('');
+    h += otros.map(o => linea('<b>' + esc(o.concepto || o.categoria) + '</b>', o.presupuesto, estadoTxt(o.presupuesto, o.comprometido, o.pagado), '', o.id, libreDe(o) > 0 ? o.id : '')).join('');
     return h;
   };
   const categorias = g => g.categorias.map(c => {
     const ps = partidasDe(c.categoria), zs = zonasDe(c.categoria);
-    const dentro = ps.map(p => `<div style="padding:8px 0 8px 14px;border-top:1px dashed #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px"><span style="font-size:13px">${esc(p.concepto || p.categoria)}</span><span style="font-size:13px;white-space:nowrap">${fUSD(p.presupuesto)}</span></div><div class="sub" style="font-size:12px;line-height:1.5">${detallePartida(p)}</div><button class="enlace" data-ed="${esc(p.id)}" style="font-size:12px">Editar</button></div>`).join('') +
-      zs.map(z => `<div style="padding:6px 0 6px 14px;border-top:1px dashed #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px"><span style="font-size:13px">${esc(z.item)}</span><span style="font-size:13px;white-space:nowrap">${z.monto ? fUSD(z.monto) : 'Sin monto'}</span></div><div class="sub" style="font-size:12px">${z.zonas.length > 1 ? z.zonas.length + ' lugares: ' + esc(z.zonas.join(', ')) : esc(z.zonas[0] || '')}</div></div>`).join('');
+    const dentro = ps.map(p => `<div style="padding:8px 0 8px 14px;border-top:1px dashed #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px"><span style="font-size:13px">${esc(p.concepto || p.categoria)}</span><span style="font-size:13px;white-space:nowrap">${fUSD(p.presupuesto)}</span></div><div class="sub" style="font-size:12px;line-height:1.5">${detallePartida(p)}</div><div class="fila" style="justify-content:flex-start;align-items:center"><button class="enlace" data-ed="${esc(p.id)}" style="font-size:12px">Editar</button>${libreDe(p) > 0 ? btnMv(p.id) : ''}</div></div>`).join('') +
+      zs.map(z => `<div style="padding:6px 0 6px 14px;border-top:1px dashed #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px"><span style="font-size:13px">${esc(z.item)}</span><span style="font-size:13px;white-space:nowrap">${z.monto ? fUSD(z.monto) : 'Sin monto'}${z.ids.length ? btnMv(z.ids.join(',')) : ''}</span></div><div class="sub" style="font-size:12px">${z.zonas.length > 1 ? z.zonas.length + ' lugares' : (z.zonas[0] === 'Central' ? 'Todo el festival' : esc(z.zonas[0] || ''))}</div></div>`).join('');
     return linea('<b>' + esc(c.categoria) + '</b>', c.presupuesto, (c.que ? esc(c.que) + '<br>' : '') + estadoTxt(c.presupuesto, c.comprometido, c.pagado), dentro + (zs.length ? '<div class="sub" style="font-size:11px;padding-left:14px">Los ítems por lugar se editan en la hoja Zonas.</div>' : ''), '');
   }).join('');
   const grupos = P.grupos.filter(g => g.grupo !== 'Por repartir' && g.grupo !== 'Conversatorio');
@@ -1814,9 +1815,10 @@ function pintarPresupuesto(mensaje) {
   conectarSalir();
   main.querySelectorAll('[data-g]').forEach(r => r.onclick = () => { PRES_GRUPO = PRES_GRUPO === r.dataset.g ? '' : r.dataset.g; pintarPresupuesto(); });
   main.querySelectorAll('[data-ed]').forEach(b => b.onclick = e => { e.stopPropagation(); editarPartidaUI(P.partidas.find(p => p.id === b.dataset.ed)); });
+  main.querySelectorAll('[data-mv]').forEach(b => b.onclick = e => { e.stopPropagation(); moverDineroUI(b.dataset.mv); });
   main.querySelectorAll('[data-des]').forEach(b => b.onclick = () => editarDesembolsoUI(P.desembolsos[b.dataset.des - 1]));
   document.getElementById('mover').onclick = () => moverDineroUI();
-  const cm = document.getElementById('convMover'); if (cm) cm.onclick = () => { moverDineroUI(); const p = P.partidas.find(x => x.categoria === 'Conversatorio'); const a = document.getElementById('a'); if (p && a) { a.value = p.id; a.dispatchEvent(new Event('change')); } };
+  const cm = document.getElementById('convMover'); if (cm) cm.onclick = () => { const p = P.partidas.find(x => x.categoria === 'Conversatorio'); moverDineroUI('', p ? p.id : ''); };
   document.getElementById('hist').onclick = () => historialCambiosUI();
   const exportar = async (tipo, btn) => {
     const caja = document.getElementById('msgInf'); btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Generando…';
@@ -1842,38 +1844,79 @@ function buscarOrigen(id) {
 }
 function libreDe(p) { return p ? p.presupuesto - Math.max(p.comprometido, p.pagado) : 0; }
 
-function moverDineroUI() {
+function etiquetaPartida(p) {
+  if (p.categoria === 'Por repartir') return 'Sin asignar';
+  if (p.categoria === 'Fachadas') return 'Fachada · ' + p.proveedor;
+  if (p.categoria === 'Reserva de fachadas') return String(p.concepto || '').replace('Reserva de la fachada de', 'Reserva · fachada de');
+  const misma = PRES.partidas.filter(x => x.categoria === p.categoria && (x.presupuesto || x.comprometido));
+  if (misma.length > 1 && p.proveedor && !/definir|Según/.test(p.proveedor)) return p.categoria + ' · ' + p.proveedor;
+  return p.categoria;
+}
+function montoDestino(p) {
+  const misma = PRES.partidas.filter(x => x.categoria === p.categoria);
+  if (misma.length > 1 || p.grupo === 'Muros') return p.presupuesto;
+  for (const g of PRES.grupos) { const c = g.categorias.find(c => c.categoria === p.categoria); if (c) return c.presupuesto; }
+  return p.presupuesto;
+}
+function grupoDeCategoria(cat) { const g = PRES.grupos.find(g => g.categorias.some(c => c.categoria === cat)); return g ? g.grupo : ''; }
+function origenesMover() {
+  const L = PRES.partidas.filter(p => p.categoria !== 'Por repartir' && libreDe(p) > 0)
+    .map(p => ({ key: p.id, nombre: etiquetaPartida(p), grupo: p.grupo, monto: libreDe(p), lugares: 0 }));
+  const m = {};
+  (PRES.zonas || []).filter(z => z.monto > 0 && !z.confirmado).forEach(z => {
+    const k = z.categoria + '|' + z.item;
+    if (!m[k]) m[k] = { ids: [], nombre: z.item.replace(/^Conversatorio:\s*/i, ''), grupo: grupoDeCategoria(z.categoria), monto: 0, zonas: [] };
+    m[k].ids.push(z.id); m[k].monto += z.monto; m[k].zonas.push(z.zona);
+  });
+  Object.values(m).forEach(o => L.push({ key: o.ids.join(','), nombre: o.nombre.charAt(0).toUpperCase() + o.nombre.slice(1), grupo: o.grupo, monto: o.monto, lugares: o.zonas.length, zona: o.zonas[0] }));
+  return L;
+}
+
+function moverDineroUI(origenKey, destinoId) {
   marcarNav('presupuesto');
   app.innerHTML = cabecera('Mover dinero', 'Presupuesto') + '<main></main>';
   conectarSalir();
   const main = app.querySelector('main'), P = PRES;
-  const pr = P.partidas.find(p => p.categoria === 'Por repartir');
-  main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:14px">
-      <div><label>Sale de</label><select id="de">${opcionesPartida(pr ? pr.id : '', '', true)}</select><div class="sub" id="libDe" style="font-size:12px;margin-top:4px"></div></div>
-      <div><label>Va a</label><select id="a"><option value="">Elige</option>${opcionesPartida('')}</select><div class="sub" id="libA" style="font-size:12px;margin-top:4px"></div></div>
-      <div><label>Cuánto (USD)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
-      <div><label>Por qué</label><textarea id="motivo" placeholder="Ej.: la cotización de pintura llegó en 23.000"></textarea></div>
-      <div class="sub" style="font-size:12px">También puedes editar una partida directo desde la tabla: si bajas su monto, lo que sobra vuelve a Por repartir.</div></div>
-    <div style="display:flex;flex-direction:column;gap:16px"><div class="tarjeta" id="queda"></div><p class="alerta oculto" id="err"></p>
-      <button class="boton" id="ok">Confirmar</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
-  const $ = id => document.getElementById(id);
+  const orig = origenesMover();
+  const grupos = [...new Set(orig.map(o => o.grupo))];
+  let sel = orig.find(o => o.key === origenKey) || null, dest = destinoId || '', verTodos = false;
+  const pr = P.partidas.find(p => p.categoria === 'Por repartir'), conv = P.partidas.find(p => p.categoria === 'Conversatorio');
+  const lugarTxt = o => o.lugares > 1 ? o.lugares + ' lugares' : (o.zona === 'Central' ? 'Todo el festival' : (o.zona || o.grupo));
   const pintar = () => {
-    const de = buscarOrigen($('de').value), a = P.partidas.find(p => p.id === $('a').value), m = Number($('monto').value) || 0;
-    $('libDe').textContent = de ? 'Tiene ' + fUSD(de.presupuesto) + ' · libres ' + fUSD(libreDe(de)) : '';
-    $('libA').textContent = a ? 'Tiene ' + fUSD(a.presupuesto) : '';
-    $('queda').innerHTML = `<h2>Así queda</h2><table class="tabla"><tr><th>Partida</th><th>Antes</th><th>Después</th></tr>
-      ${de ? `<tr><td><b>${esc(de.concepto || de.categoria)}</b></td><td>${fUSD(de.presupuesto)}</td><td><b>${fUSD(de.presupuesto - m)}</b></td></tr>` : ''}
-      ${a ? `<tr><td><b>${esc(a.concepto || a.categoria)}</b></td><td>${fUSD(a.presupuesto)}</td><td><b>${fUSD(a.presupuesto + m)}</b></td></tr>` : ''}
-      <tr class="tot"><td>Total del festival</td><td>${fUSD(P.total.presupuesto)}</td><td>${fUSD(P.total.presupuesto)}</td></tr></table>
-      ${de && m > libreDe(de) ? `<div class="alerta">Esa partida solo tiene ${fUSD(libreDe(de))} libres.</div>` : '<div class="sub" style="font-size:12px">El total no cambia. Ninguna partida queda por debajo de lo comprometido.</div>'}`;
+    const m = Number(document.getElementById('monto') ? document.getElementById('monto').value : 0) || 0;
+    const destinos = P.partidas.filter(p => p.id !== (sel && sel.key) && p !== pr && p !== conv && (p.presupuesto || p.comprometido || !P.partidas.some(x => x !== p && x.categoria === p.categoria && x.presupuesto)));
+    const porGrupo = {}; destinos.forEach(p => (porGrupo[p.grupo] = porGrupo[p.grupo] || []).push(p));
+    const gruposD = Object.keys(porGrupo);
+    const fila = p => `<button class="destino" data-d="${esc(p.id)}" style="display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;border:0;border-top:1px solid #E2E2E2;background:${dest === p.id ? '#FFE4D6' : '#fff'};font:inherit;font-size:14px;cursor:pointer;text-align:left"><span>${esc(etiquetaPartida(p))}${p === pr ? ' <span class="sub">(para decidir después)</span>' : ''}</span><b>${fUSD(montoDestino(p))}</b></button>`;
+    const queda = sel ? sel.monto - m : 0;
+    main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:12px">
+        <div><label for="de">Mover desde</label><select id="de"><option value="">Elige</option>${grupos.map(g => `<optgroup label="${esc(g)}">${orig.filter(o => o.grupo === g).map(o => `<option value="${esc(o.key)}" ${sel && sel.key === o.key ? 'selected' : ''}>${esc(o.nombre)} · ${fUSD(o.monto)}</option>`).join('')}</optgroup>`).join('')}</select>
+          ${sel ? `<div class="sub" style="font-size:12px;margin-top:4px">${esc(lugarTxt(sel))} · disponible ${fUSD(sel.monto)}</div>` : ''}</div>
+        <div><label for="monto">¿Cuánto? (USD)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01" value="${m || ''}">
+          ${sel && m ? `<div class="sub" style="font-size:12px;margin-top:4px">${queda < -0.001 ? '<span style="color:var(--rojo)">Solo hay ' + fUSD(sel.monto) + '</span>' : 'Queda en ' + fUSD(queda) + (sel.lugares > 1 ? ' (' + fUSD(queda / sel.lugares) + ' por lugar)' : '')}</div>` : ''}</div>
+        <div><label for="motivo">Por qué (opcional)</label><input id="motivo" value="${esc((document.getElementById('motivo') || {}).value || '')}"></div>
+        <p class="alerta oculto" id="err"></p>
+        <button class="boton" id="ok">${m && dest ? 'Mover ' + fUSD(m) : 'Mover'}</button><button class="enlace" id="volver">Cancelar</button></div>
+      <div class="tarjeta" style="padding:0;gap:0;overflow:hidden"><div class="sub" style="padding:12px 12px 6px">¿A dónde?</div>
+        ${pr ? fila(pr) : ''}${conv && conv.id !== (sel && sel.key) ? fila(conv) : ''}
+        ${gruposD.slice(0, verTodos ? 99 : 2).map(g => `<div class="sub" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:12px 12px 4px">${esc(g)}</div>${porGrupo[g].map(fila).join('')}`).join('')}
+        ${!verTodos && gruposD.length > 2 ? `<button class="enlace" id="mas" style="padding:10px 12px">Ver más grupos ▾</button>` : ''}</div></div>`;
+    const $ = id => document.getElementById(id);
+    $('de').onchange = () => { sel = orig.find(o => o.key === $('de').value) || null; pintar(); };
+    $('monto').oninput = () => { const v = $('monto').value, pos = $('monto').selectionStart; pintar(); $('monto').focus(); $('monto').value = v; try { $('monto').setSelectionRange(pos, pos); } catch (e) {} };
+    main.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { dest = b.dataset.d; pintar(); });
+    if ($('mas')) $('mas').onclick = () => { verTodos = true; pintar(); };
+    $('volver').onclick = () => verPresupuesto();
+    $('ok').onclick = async function () {
+      const err = $('err'); err.classList.add('oculto');
+      if (!sel) { err.textContent = 'Elige de dónde sale el dinero.'; err.classList.remove('oculto'); return; }
+      if (!dest) { err.textContent = 'Elige a dónde va.'; err.classList.remove('oculto'); return; }
+      this.disabled = true; this.textContent = 'Guardando…';
+      try { PRES = await srv('moverDinero', TOKEN, sel.key, dest, $('monto').value, $('motivo').value || 'Movido desde la app'); marcarNav('presupuesto'); app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main></main>'; pintarPresupuesto('Listo: se movieron ' + fUSD(Number($('monto').value)) + ' USD.'); }
+      catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Mover'; }
+    };
   };
-  ['de', 'a', 'monto'].forEach(id => $(id).oninput = $(id).onchange = pintar); pintar();
-  $('volver').onclick = () => verPresupuesto();
-  $('ok').onclick = async function () {
-    const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
-    try { PRES = await srv('moverDinero', TOKEN, $('de').value, $('a').value, $('monto').value, $('motivo').value); marcarNav('presupuesto'); app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main></main>'; pintarPresupuesto('Movimiento guardado.'); }
-    catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Confirmar'; }
-  };
+  pintar();
 }
 
 function editarPartidaUI(p) {

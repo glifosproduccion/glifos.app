@@ -629,9 +629,9 @@ function moverDinero(token, deId, aId, monto, motivo) {
   const yo = soloDireccion_(sesion_(token));
   monto = Math.round(Number(monto) * 100) / 100;
   if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
-  if (!String(motivo || '').trim()) throw new Error('Escribe el motivo del movimiento.');
+  motivo = String(motivo || '').trim() || 'Movido desde la app';
   if (deId === aId) throw new Error('Elige dos partidas distintas.');
-  if (String(deId).charAt(0) === 'Z') { moverDesdeZona_(yo, deId, aId, monto, String(motivo).trim()); SpreadsheetApp.flush(); return presupuestoDatos(token); }
+  if (String(deId).charAt(0) === 'Z') { moverDesdeZona_(yo, String(deId).split(','), aId, monto, String(motivo).trim()); SpreadsheetApp.flush(); return presupuestoDatos(token); }
   conBloqueo_(function () {
     const ps = leerPartidas_();
     const de = ps.filter(function (p) { return p.id === deId; })[0], a = ps.filter(function (p) { return p.id === aId; })[0];
@@ -647,27 +647,37 @@ function moverDinero(token, deId, aId, monto, motivo) {
 }
 
 /** Baja un ítem de la hoja Zonas. Lo que baja entra solo a Por repartir (su fórmula resta Zonas); si el destino es otra partida, se pasa de Por repartir a ella. */
-function moverDesdeZona_(yo, deId, aId, monto, motivo) {
+function moverDesdeZona_(yo, ids, aId, monto, motivo) {
   conBloqueo_(function () {
-    const fila = Number(String(deId).slice(1));
     const hz = hoja_('Zonas');
-    if (!(fila >= 17)) throw new Error('No encontré el ítem.');
-    const f = hz.getRange(fila, 1, 1, 15).getValues()[0];
-    const vigente = Number(f[12]) || 0, item = f[2];
-    if (!item) throw new Error('No encontré el ítem.');
-    if (f[10] !== '' && f[10] !== null) throw new Error(item + ' ya tiene un monto confirmado. Cámbialo en la hoja Zonas.');
-    if (monto > vigente + 0.001) throw new Error(item + ' solo tiene ' + vigente + ' USD.');
+    const filas = ids.map(function (id) {
+      const n = Number(String(id).trim().slice(1));
+      if (!(n >= 17)) throw new Error('No encontré el ítem.');
+      const f = hz.getRange(n, 1, 1, 15).getValues()[0];
+      if (!f[2]) throw new Error('No encontré el ítem.');
+      if (f[10] !== '' && f[10] !== null) throw new Error(f[2] + ' (' + f[0] + ') ya tiene un monto confirmado. Cámbialo en la hoja Zonas.');
+      return { n: n, f: f, vigente: Number(f[12]) || 0 };
+    });
+    const total = filas.reduce(function (t, x) { return t + x.vigente; }, 0);
+    if (monto > total + 0.001) throw new Error(filas[0].f[2] + ' solo tiene ' + total + ' USD.');
     const ps = leerPartidas_();
     const pr = ps.filter(function (p) { return p.categoria === 'Por repartir'; })[0];
     const a = ps.filter(function (p) { return p.id === aId; })[0];
-    if (!a) throw new Error('No encontré la partida de destino.');
-    const nuevo = vigente - monto, cant = Number(f[3]) || 0, dias = Number(f[5]) || 0;
-    const porDia = f[7] === 'Por persona al día' || f[7] === 'Por unidad al día';
-    const divisor = (cant || 1) * (porDia ? (dias || 1) : 1);
-    if (!cant) hz.getRange(fila, 4).setValue(1);
-    hz.getRange(fila, 7).setValue(nuevo / divisor);
+    if (!a) throw new Error('Elige a dónde va el dinero.');
+    let resto = monto;
+    filas.forEach(function (x, k) {
+      const parte = k === filas.length - 1 ? resto : Math.round(monto * (x.vigente / total) * 100) / 100;
+      resto = Math.round((resto - parte) * 100) / 100;
+      const f = x.f, nuevo = x.vigente - parte, cant = Number(f[3]) || 0, dias = Number(f[5]) || 0;
+      const porDia = f[7] === 'Por persona al día' || f[7] === 'Por unidad al día';
+      const divisor = (cant || 1) * (porDia ? (dias || 1) : 1);
+      if (!cant) hz.getRange(x.n, 4).setValue(1);
+      hz.getRange(x.n, 7).setValue(nuevo / divisor);
+    });
     if (pr && a.id !== pr.id) { ajustarPresupuesto_(pr.fila, -monto); ajustarPresupuesto_(a.fila, monto); }
-    registrarMovimiento_(yo, f[14] + ' · ' + item + ' (' + f[0] + ')', a.id + ' · ' + (a.concepto || a.categoria), monto, motivo);
+    const f0 = filas[0].f;
+    registrarMovimiento_(yo, f0[14] + ' · ' + f0[2] + (filas.length > 1 ? ' (' + filas.length + ' lugares)' : ' (' + f0[0] + ')'),
+      a.categoria === 'Por repartir' ? 'Sin asignar' : (a.concepto || a.categoria), monto, motivo);
   });
 }
 
