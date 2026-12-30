@@ -1683,7 +1683,7 @@ async function formularioGasto(formas) {
   main.innerHTML = '<div class="cargando">Cargando…</div>';
   try { PRES = await srv('presupuestoDatos', TOKEN); } catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
   const hoy = new Date(Date.now() - 4 * 36e5).toISOString().slice(0, 10);
-  const origenes = `<option value="">Elige</option><optgroup label="Partidas">` + PRES.partidas.filter(p => p.nombre && p.categoria !== 'Por repartir').map(p => `<option value="${esc(p.id)}">${esc(p.grupo)} · ${esc(p.concepto || p.categoria)}</option>`).join('') + '</optgroup>' +
+  const origenes = `<option value="">Elige</option><optgroup label="Partidas">` + PRES.partidas.filter(p => p.nombre && p.categoria !== 'Por repartir').map(p => `<option value="${esc(p.id)}">${esc(p.grupo)} · ${p.proveedor && !/definir|Según/.test(p.proveedor) ? esc(p.proveedor) + ' · ' : ''}${esc(p.concepto || p.categoria)}</option>`).join('') + '</optgroup>' +
     (() => { const c = {}; (PRES.zonas || []).forEach(z => (c[z.categoria] = c[z.categoria] || []).push(z)); return Object.keys(c).map(k => `<optgroup label="Ítems de zonas · ${esc(k)}">` + c[k].map(z => `<option value="${esc(z.id)}">${esc(k)} · ${esc(z.item)} (${esc(z.zona)})</option>`).join('') + '</optgroup>').join(''); })();
   main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:12px"><h2>Registrar gasto</h2>
       <div><label for="gf">Fecha</label><input id="gf" type="date" value="${hoy}"></div>
