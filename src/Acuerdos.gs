@@ -30,7 +30,7 @@ function textoAcuerdo_() {
     : '';
   return {
     secciones: [
-      { t: 'El trabajo', p: 'Participas en Glifos (nombre provisional), festival de arte urbano en Caracas, del 5 al 7 de marzo de 2027. El acuerdo termina al cierre del festival y no incluye ediciones futuras.' + partes },
+      { t: 'El trabajo', p: 'Participas en GLYFOS, festival de Graffiti y Muralismo en Caracas, del 5 al 7 de marzo de 2027. El acuerdo termina al cierre del festival y no incluye ediciones futuras.' + partes },
       { t: 'Eres independiente', p: 'Trabajas con tus propios medios y criterio. No es una relación laboral. Tus impuestos corren por tu cuenta.' },
       { t: 'Pagos', p: 'El monto se acuerda en dólares y es el único pago. Se paga en bolívares, a la tasa Binance del día del pago, o en USDT por Binance. Los gastos extra solo se cubren si la producción los aprueba antes por escrito.' },
       { t: 'Cuotas', p: 'Cada cuota se paga cuando entregas el trabajo de esa etapa y tu recibo o factura. Las fechas son estimadas: dependen de los desembolsos del proyecto. Si cambian, te avisamos.' },

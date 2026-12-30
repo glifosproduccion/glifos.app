@@ -87,7 +87,7 @@ const hoja = document.getElementById('hoja');
 const $ = id => document.getElementById(id);
 
 function cabeza(sub) {
-  return `<div class="marca"><div style="font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase">Glifos · Caracas · 5 al 7 de marzo de 2027</div>
+  return `<div class="marca"><div style="font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase">GLYFOS · Caracas · 5 al 7 de marzo de 2027</div>
     <h1>Acuerdo de pago</h1><div style="color:#D6EEEE;font-size:14px">${esc(sub)}</div></div>`;
 }
 
@@ -163,7 +163,7 @@ function listo(antes) {
     <div class="ok"><b>${antes ? 'Este acuerdo ya está confirmado' : 'Listo, tu acuerdo quedó confirmado'}.</b>
       ${antes ? '' : 'Te enviamos una copia en PDF a ' + esc(D.correo) + '.'}</div>
     <div class="tarjeta" style="font-size:14px;line-height:1.5">Ya puedes entrar a la plataforma de producción con tu correo.
-      <a class="boton" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="${esc(APP)}" target="_top">Entrar a Glifos</a></div>`;
+      <a class="boton" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="${esc(APP)}" target="_top">Entrar a GLYFOS</a></div>`;
 }
 
 function leerArchivo(input) {
