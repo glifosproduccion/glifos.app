@@ -16,7 +16,7 @@ const API_PUBLICA = ['pedirCodigo', 'verificarCodigo', 'cerrarSesion', 'iniciar'
   'opcionesAcuerdo', 'listarAcuerdos', 'crearAcuerdo', 'reenviarAcuerdo', 'anularAcuerdo', 'verAcuerdo', 'confirmarAcuerdo',
   'opcionesTareas', 'listarTareas', 'agregarSugeridas', 'crearTarea', 'actualizarTarea', 'listarPerfiles'];
 const DIAS_SESION = 30;
-const FORMAS_DE_PAGO = ['Bolívares (tasa Binance)', 'USDT (Binance)'];
+const FORMAS_DE_PAGO = ['Bolívares', 'USDT (Binance)'];
 const TIPOS_DE_GASTO = ['Compra o servicio', 'Reembolso', 'Adelanto'];
 const METODOS_SOLICITUD = ['Bolívares', 'USDT'];
 // Estas categorías se pagan por acuerdo de pago, no por solicitud.

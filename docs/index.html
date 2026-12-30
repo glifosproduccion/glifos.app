@@ -1039,7 +1039,7 @@ function formularioPago(s, formas) {
       ${s.factura ? `<a href="${esc(s.factura)}" target="_blank" style="font-size:14px">Ver factura</a>` : ''}</div>
     <div><label for="forma">Forma de pago</label><select id="forma">${formas.map(f => `<option>${esc(f)}</option>`).join('')}</select></div>
     <div class="dos" id="bloqueTasa">
-      <div><label for="tasa">Tasa del día (Bs)</label><input id="tasa" type="number" inputmode="decimal" step="0.01"></div>
+      <div><label for="tasa">Tasa (Bs por USD)</label><input id="tasa" type="number" inputmode="decimal" step="0.01"></div>
       <div><label>Bs a transferir</label><div id="bs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#EFEAE3;border:0">—</div></div>
     </div>
     <div><label for="com">Comisión de la plataforma (USD)</label><input id="com" type="number" inputmode="decimal" step="0.01" value="0"></div>
@@ -1732,7 +1732,7 @@ async function formularioGasto(formas) {
       <div id="glugarCaja" class="oculto"><label for="glugar">¿En qué lugar?</label><select id="glugar"></select></div>
       <div class="dos"><div><label for="gm">Monto (USD)</label><input id="gm" type="number" inputmode="decimal" min="0" step="0.01"></div>
         <div><label for="gp">Forma de pago</label><select id="gp">${formas.map(f => `<option>${esc(f)}</option>`).join('')}</select></div></div>
-      <div class="dos"><div><label for="gt">Tasa del día (Bs)</label><input id="gt" type="number" inputmode="decimal" step="0.01"></div>
+      <div class="dos"><div><label for="gt">Tasa (Bs por USD)</label><input id="gt" type="number" inputmode="decimal" step="0.01"></div>
         <div><label>Bs pagados</label><div id="gbs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#EFEAE3;border:0">—</div></div></div>
       <div><label for="gcom">Comisión (USD, si hubo)</label><input id="gcom" type="number" inputmode="decimal" step="0.01" value="0"></div>
       <div><label for="gcomp">Comprobante (foto o PDF)</label><input id="gcomp" type="file" accept="image/*,application/pdf"></div>
