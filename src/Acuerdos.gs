@@ -518,13 +518,19 @@ function pagosResumen(token) {
   const porPagarL = lista.filter(function (s) { return s.estado === 'Aprobada'; });
   const programadas = lista.filter(function (s) { return s.estado === 'Programada'; }).sort(function (a, b) { return a.iso < b.iso ? -1 : 1; });
   const proximos = programadas.filter(function (s) { return s.fechaObj && s.fechaObj <= en30; });
-  const historial = leerPagos_().reverse();
+  const mapa = mapaNombres_();
+  const historial = leerPagos_().reverse().map(function (p) {
+    const k = mapa[p.partida] || {};
+    p.grupo = k.grupo || ''; p.categoria = k.categoria || '';
+    p.tipo = /^Gasto directo/.test(p.detalle) ? 'Gasto directo' : /Cuota \d/.test(p.detalle) ? 'Cuota' : 'Solicitud';
+    return p;
+  });
   const des = leerDesembolsos_();
   const recibido = des.reduce(function (t, d) { return t + (Number(d.recibido) || 0); }, 0);
   const pagado = historial.reduce(function (t, p) { return t + p.monto; }, 0);
   const limpiar = function (s) { delete s.fechaObj; return s; };
   return {
-    recibido: recibido, pagado: pagado, caja: recibido - pagado,
+    recibido: recibido, pagado: pagado, caja: recibido - pagado, comisiones: historial.reduce(function (t, p) { return t + p.comision; }, 0),
     porAprobar: porAprobar.map(limpiar), porPagar: porPagarL.map(limpiar), programadas: programadas.map(limpiar),
     totalPorPagar: porPagarL.reduce(function (t, s) { return t + s.monto; }, 0),
     totalProximos: proximos.reduce(function (t, s) { return t + s.monto; }, 0), nProximos: proximos.length,
@@ -538,7 +544,7 @@ function leerPagos_() {
   return h.getRange(10, 1, ult - 9, 14).getValues().filter(function (f) { return f[0] instanceof Date && f[3] === 'Salida'; })
     .map(function (f) {
       return { fecha: Utilities.formatDate(f[0], 'America/Caracas', 'dd/MM/yyyy'), partida: f[1], monto: Number(f[4]) || 0,
-               forma: f[5], tasa: f[6], aprobo: f[8], comprobante: f[9], detalle: f[10], comision: Number(f[13]) || 0 };
+               forma: f[5], tasa: f[6], bs: f[7], aprobo: f[8], comprobante: f[9], detalle: f[10], comision: Number(f[13]) || 0 };
     });
 }
 
@@ -1023,4 +1029,50 @@ function crearActivadorTasas() {
   const h = hojaTasas_();
   if (h.getLastRow() < 2) h.appendRow([new Date('2026-12-23T12:00:00'), 1092.31, '', '', 'Desembolso 1', 'Isis']);
   return actualizarTasas();
+}
+
+/* ───── Gastos directos ───── */
+try { API_PUBLICA.push('registrarGasto'); } catch (e) {}
+
+function registrarGasto(token, d, archivo) {
+  const yo = soloDireccion_(sesion_(token));
+  const monto = Math.round(Number(d.monto) * 100) / 100;
+  if (!String(d.concepto || '').trim()) throw new Error('Escribe qué se pagó.');
+  if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
+  if (FORMAS_DE_PAGO.indexOf(d.forma) < 0) throw new Error('Elige la forma de pago.');
+  const tasa = Number(d.tasa);
+  if (!(tasa > 0)) throw new Error('Escribe la tasa del día.');
+  let nombre = '', carpeta = 'Gastos directos';
+  if (String(d.origen).charAt(0) === 'Z') {
+    const f = hoja_('Zonas').getRange(Number(String(d.origen).slice(1)), 1, 1, 15).getValues()[0];
+    if (!f[2]) throw new Error('No encontré el ítem.');
+    nombre = f[0] + ' · ' + f[2]; carpeta = f[14] || carpeta;
+  } else {
+    const p = leerPartidas_().filter(function (x) { return x.id === d.origen; })[0];
+    if (!p || !p.nombre) throw new Error('Elige de dónde sale el gasto.');
+    nombre = p.nombre; carpeta = p.categoria || carpeta;
+  }
+  const fecha = d.fecha ? new Date(d.fecha + 'T12:00:00') : new Date();
+  const enlace = archivo && archivo.base64 ? guardarArchivo_(archivo, '04 Pagos y comprobantes', carpeta, 'Gasto ' + String(d.concepto).slice(0, 40)) : '';
+  conBloqueo_(function () {
+    const pagos = hoja_('Pagos');
+    const fila = primeraFilaLibrePagos_(pagos);
+    pagos.getRange(fila, 1, 1, 2).setValues([[fecha, nombre]]);
+    pagos.getRange(fila, 4, 1, 4).setValues([['Salida', monto, d.forma, tasa]]);
+    pagos.getRange(fila, 9, 1, 3).setValues([[yo.correo, enlace, 'Gasto directo · ' + String(d.concepto).trim() + (d.nota ? ' · ' + String(d.nota).trim() : '')]]);
+    if (Number(d.comision) > 0) pagos.getRange(fila, 14).setValue(Number(d.comision));
+  });
+  return pagosResumen(token);
+}
+
+/** Grupo y categoría de cada "nombre en lista" (partidas y zonas), para los egresos. */
+function mapaNombres_() {
+  const m = {};
+  leerPartidas_().forEach(function (p) { if (p.nombre) m[p.nombre] = { grupo: p.grupo, categoria: p.categoria }; });
+  const cat = mapaCategorias_();
+  const hz = hoja_('Zonas'), nz = Math.max(0, hz.getLastRow() - 16);
+  if (nz) hz.getRange(17, 1, nz, 15).getValues().forEach(function (f) {
+    if (f[2] && f[14]) m[f[0] + ' · ' + f[2]] = { grupo: (cat[f[14]] || {}).grupo || '', categoria: f[14] };
+  });
+  return m;
 }
