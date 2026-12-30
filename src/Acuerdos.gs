@@ -1130,3 +1130,53 @@ function guardarEgreso_(archivo, n, fecha, nombre, categoria) {
   const blob = Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream', base + ext);
   return carpeta.createFile(blob).getUrl();
 }
+
+/* ───── Reporte de gastos en PDF ───── */
+try { API_PUBLICA.push('exportarGastos'); } catch (e) {}
+
+function filtrarEgresos_(lista, f) {
+  f = f || {};
+  const t = String(f.texto || '').toLowerCase().trim();
+  const iso = function (d) { const p = String(d).split('/'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : ''; };
+  return lista.filter(function (p) {
+    const fi = iso(p.fecha);
+    if (f.grupo && p.grupo !== f.grupo) return false;
+    if (f.mes && fi.slice(0, 7) !== f.mes) return false;
+    if (f.desde && fi < f.desde) return false;
+    if (f.hasta && fi > f.hasta) return false;
+    if (t && [p.egr, p.detalle, p.partida, p.grupo, p.categoria, p.forma, p.tipo].join(' ').toLowerCase().indexOf(t) < 0) return false;
+    return true;
+  });
+}
+
+function exportarGastos(token, f) {
+  const yo = soloDireccion_(sesion_(token));
+  const R = pagosResumen(token);
+  const lista = filtrarEgresos_(R.historial, f).slice().reverse();
+  const e = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  const n = function (v) { return (Number(v) || 0).toLocaleString('es-VE', { maximumFractionDigits: 2 }); };
+  const hoy = Utilities.formatDate(new Date(), 'America/Caracas', 'dd/MM/yyyy');
+  const total = lista.reduce(function (t, p) { return t + p.monto; }, 0), com = lista.reduce(function (t, p) { return t + p.comision; }, 0);
+  const filtros = [f && f.texto ? 'Búsqueda: "' + f.texto + '"' : '', f && f.grupo ? 'Grupo: ' + f.grupo : '', f && f.mes ? 'Mes: ' + f.mes : '',
+    f && (f.desde || f.hasta) ? 'Fechas: ' + (f.desde || '…') + ' a ' + (f.hasta || '…') : ''].filter(Boolean).join(' · ') || 'Todos los egresos';
+  const th = 'style="text-align:left;border-bottom:1px solid #000;padding:4px 5px;font-size:7.5pt"', thr = 'style="text-align:right;border-bottom:1px solid #000;padding:4px 5px;font-size:7.5pt"';
+  const td = 'style="border-bottom:1px solid #ccc;padding:4px 5px;vertical-align:top"', tdr = 'style="text-align:right;border-bottom:1px solid #ccc;padding:4px 5px;vertical-align:top"';
+  const html = '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;font-size:8.5pt;color:#000;margin:30px">' +
+    '<div style="border-top:8px solid #FF4800;padding-top:10px"><table style="width:100%;border-collapse:collapse"><tr><td style="font-size:26pt;font-weight:bold;letter-spacing:2px">GLYFOS</td>' +
+    '<td style="text-align:right;font-size:9pt">REPORTE DE EGRESOS<br>AL ' + hoy + '</td></tr></table></div>' +
+    '<h1 style="font-size:20pt;margin:16px 0 2px">Egresos</h1><div style="color:#555">' + e(filtros) + ' · Montos en USD</div>' +
+    '<table style="width:100%;border-collapse:collapse;border:1.5px solid #000;margin-top:12px"><tr>' +
+    [['Recibido', R.recibido], ['Egresos en el reporte', total], ['Comisiones', com], ['En caja', R.caja]].map(function (k) {
+      return '<td style="border-left:1.5px solid #000;padding:8px 10px"><div style="font-size:7pt">' + k[0].toUpperCase() + '</div><div style="font-size:14pt;font-weight:bold">' + n(k[1]) + '</div></td>'; }).join('') + '</tr></table>' +
+    (lista.length ? '<table style="width:100%;border-collapse:collapse;margin-top:14px"><tr><th ' + th + '>N.º</th><th ' + th + '>Fecha</th><th ' + th + '>Concepto</th><th ' + th + '>Sale de</th><th ' + th + '>Tipo</th><th ' + thr + '>USD</th><th ' + th + '>Forma</th><th ' + thr + '>Tasa</th><th ' + thr + '>Bs</th><th ' + th + '>Comprobante</th></tr>' +
+      lista.map(function (p) {
+        return '<tr><td ' + td + '><b>' + e(p.egr) + '</b></td><td ' + td + '>' + e(p.fecha) + '</td><td ' + td + '>' + e(String(p.detalle || '').replace(/^Gasto directo · /, '')) + '</td><td ' + td + '>' + e(p.partida) + (p.grupo ? '<br><span style="color:#555">' + e(p.grupo) + '</span>' : '') + '</td><td ' + td + '>' + e(p.tipo) + '</td><td ' + tdr + '><b>' + n(p.monto) + '</b></td><td ' + td + '>' + e(p.forma) + '</td><td ' + tdr + '>' + (p.tasa ? n(p.tasa) : '') + '</td><td ' + tdr + '>' + (p.bs ? n(p.bs) : '') + '</td><td ' + td + '>' + (p.comprobante ? '<a href="' + e(p.comprobante) + '">Ver</a>' : '—') + '</td></tr>';
+      }).join('') + '<tr><td colspan="5" style="padding:6px 5px;border-top:1.5px solid #000"><b>Total</b></td><td style="text-align:right;padding:6px 5px;border-top:1.5px solid #000"><b>' + n(total) + '</b></td><td colspan="4" style="border-top:1.5px solid #000"></td></tr></table>'
+      : '<p style="border:1px dashed #999;padding:8px;color:#555;margin-top:14px">No hay egresos con estos filtros.</p>') +
+    '<p style="color:#555;font-size:7.5pt;margin-top:20px">GLYFOS © · Generado desde la app de producción por ' + e(yo.nombre || yo.correo) + ' el ' + hoy + '</p></body></html>';
+  const nombre = 'Reporte de egresos GLYFOS · ' + Utilities.formatDate(new Date(), 'America/Caracas', 'yyyy-MM-dd HHmm') + '.pdf';
+  const madre = carpetaDeConfig_('07 Registro');
+  const it = madre.getFoldersByName('Egresos'), carpeta = it.hasNext() ? it.next() : madre.createFolder('Egresos');
+  const pdf = carpeta.createFile(Utilities.newBlob(html, 'text/html', 'x.html').getAs('application/pdf').setName(nombre));
+  return { url: pdf.getUrl(), nombre: nombre };
+}

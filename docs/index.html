@@ -1621,7 +1621,7 @@ async function prepararAcuerdo(p) {
 }
 
 /* ───────── Ejecutivo · Pagos ───────── */
-let PAG_TAB = 'pagar', PAG_GRUPO = '';
+let PAG_TAB = 'pagar', PAG_GRUPO = '', PAG_FILTRO = {};
 async function verPagos(tab) {
   if (tab) PAG_TAB = tab;
   marcarNav('pagos');
@@ -1645,11 +1645,17 @@ async function verPagos(tab) {
     calendario: R.programadas.length ? R.programadas.map(itCal).join('') : '<div class="sub">No hay cuotas programadas.</div>',
     historial: (() => {
       const grupos = [...new Set(R.historial.map(p => p.grupo).filter(Boolean))];
-      const lista = R.historial.filter(p => !PAG_GRUPO || p.grupo === PAG_GRUPO);
+      const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+      const meses = [...new Set(R.historial.map(p => { const f = String(p.fecha).split('/'); return f.length === 3 ? f[2] + '-' + f[1] : ''; }).filter(Boolean))].sort().reverse();
+      const F = PAG_FILTRO;
       return `<div class="fila" style="flex-wrap:wrap;gap:8px;align-items:center"><button class="mini" id="nuevoGasto">+ Registrar gasto</button>
-        <select id="filtroG" style="width:auto;height:34px;font-size:13px"><option value="">Grupo: todos</option>${grupos.map(g => `<option ${g === PAG_GRUPO ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
-        ${R.historial.length ? '<button class="mini linea" id="csvG">Exportar a Excel</button>' : ''}<span class="sub" style="margin-left:auto">${lista.length} egresos · ${fUSD(lista.reduce((t, p) => t + p.monto, 0))} USD</span></div>` +
-        (lista.length ? lista.map(itHist).join('') : '<div class="sub">Todavía no hay egresos registrados. Aquí aparecen los pagos de cuotas, las solicitudes pagadas y los gastos directos.</div>');
+          <input id="fTexto" placeholder="Buscar: EGR, concepto, proveedor…" value="${esc(F.texto || '')}" style="flex:1;min-width:200px;height:34px;font-size:13px">
+          <select id="fGrupo" style="width:auto;height:34px;font-size:13px"><option value="">Grupo: todos</option>${grupos.map(g => `<option ${g === F.grupo ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
+          <select id="fMes" style="width:auto;height:34px;font-size:13px"><option value="">Mes: todos</option>${meses.map(m => `<option value="${m}" ${m === F.mes ? 'selected' : ''}>${MES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select></div>
+        <div class="fila" style="flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px"><span class="sub">Desde</span><input id="fDesde" type="date" value="${esc(F.desde || '')}" style="width:auto;height:34px;font-size:13px"><span class="sub">hasta</span><input id="fHasta" type="date" value="${esc(F.hasta || '')}" style="width:auto;height:34px;font-size:13px">
+          <button class="enlace" id="fLimpiar" style="font-size:12px">Limpiar filtros</button>
+          <span style="margin-left:auto;display:flex;gap:6px"><button class="mini linea" id="pdfG">Exportar PDF</button><button class="mini linea" id="csvG">Exportar a Excel</button></span></div>
+        <div id="msgG"></div><div class="sub" id="resG" style="margin:8px 0 2px"></div><div id="listaG"></div>`;
     })()
   }[PAG_TAB];
   const cal = R.porPagar.map(s => `<div class="cuota"><span class="dot on">!</span><div><div class="t" style="font-size:14px">${esc(s.proveedor)}</div><div class="sub">Aprobada · pagar ya</div></div><div class="m" style="font-size:16px">${usd(s.monto)}</div></div>`).join('') + R.programadas.slice(0, 6).map(itCal).join('');
@@ -1662,13 +1668,39 @@ async function verPagos(tab) {
   main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => verPagos(b.dataset.tab));
   main.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => formularioPago(R.porPagar[b.dataset.pg], R.formas));
   const ng = document.getElementById('nuevoGasto'); if (ng) ng.onclick = () => formularioGasto(R.formas);
-  const fg = document.getElementById('filtroG'); if (fg) fg.onchange = () => { PAG_GRUPO = fg.value; verPagos('historial'); };
-  const cs = document.getElementById('csvG'); if (cs) cs.onclick = () => {
-    const filas = [['N.º', 'Fecha', 'Concepto', 'Tipo', 'Sale de', 'Grupo', 'Monto USD', 'Forma de pago', 'Tasa', 'Bs', 'Comisión USD', 'Comprobante']]
-      .concat(R.historial.filter(p => !PAG_GRUPO || p.grupo === PAG_GRUPO).map(p => [p.egr, p.fecha, String(p.detalle || '').replace(/^Gasto directo · /, ''), p.tipo, p.partida, p.grupo, p.monto, p.forma, p.tasa, p.bs, p.comision, p.comprobante]));
-    const csv = '\ufeff' + filas.map(f => f.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(';')).join('\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Egresos GLYFOS.csv'; a.click();
+  const filtrar = () => {
+    const F = PAG_FILTRO, t = String(F.texto || '').toLowerCase().trim();
+    const iso = d => { const p = String(d).split('/'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : ''; };
+    return R.historial.filter(p => { const fi = iso(p.fecha);
+      return (!F.grupo || p.grupo === F.grupo) && (!F.mes || fi.slice(0, 7) === F.mes) && (!F.desde || fi >= F.desde) && (!F.hasta || fi <= F.hasta) &&
+        (!t || [p.egr, p.detalle, p.partida, p.grupo, p.categoria, p.forma, p.tipo].join(' ').toLowerCase().includes(t)); });
   };
+  const pintarLista = () => {
+    const caja = document.getElementById('listaG'); if (!caja) return;
+    const l = filtrar();
+    document.getElementById('resG').textContent = l.length + (l.length === 1 ? ' egreso · ' : ' egresos · ') + fUSD(l.reduce((t, p) => t + p.monto, 0)) + ' USD';
+    caja.innerHTML = l.length ? l.map(itHist).join('') : `<div class="sub">${R.historial.length ? 'No hay egresos con estos filtros.' : 'Todavía no hay egresos registrados. Aquí aparecen los pagos de cuotas, las solicitudes pagadas y los gastos directos.'}</div>`;
+  };
+  if (document.getElementById('listaG')) {
+    const $ = id => document.getElementById(id);
+    $('fTexto').oninput = () => { PAG_FILTRO.texto = $('fTexto').value; pintarLista(); };
+    [['fGrupo', 'grupo'], ['fMes', 'mes'], ['fDesde', 'desde'], ['fHasta', 'hasta']].forEach(([id, k]) => $(id).onchange = () => { PAG_FILTRO[k] = $(id).value; pintarLista(); });
+    $('fLimpiar').onclick = () => { PAG_FILTRO = {}; verPagos('historial'); };
+    $('csvG').onclick = () => {
+      const filas = [['N.º', 'Fecha', 'Concepto', 'Tipo', 'Sale de', 'Grupo', 'Monto USD', 'Forma de pago', 'Tasa', 'Bs', 'Comisión USD', 'Comprobante']]
+        .concat(filtrar().map(p => [p.egr, p.fecha, String(p.detalle || '').replace(/^Gasto directo · /, ''), p.tipo, p.partida, p.grupo, p.monto, p.forma, p.tasa, p.bs, p.comision, p.comprobante]));
+      const csv = '\ufeff' + filas.map(f => f.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(';')).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Egresos GLYFOS.csv'; a.click();
+    };
+    $('pdfG').onclick = async function () {
+      const msg = $('msgG'); this.disabled = true; this.textContent = 'Generando…';
+      try { const r = await srv('exportarGastos', TOKEN, PAG_FILTRO); msg.innerHTML = `<div class="ok">Listo: <a href="${esc(r.url)}" target="_blank">${esc(r.nombre)}</a> · guardado en Drive, 07 Registro · Egresos.</div>`; }
+      catch (e) { msg.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; }
+      this.disabled = false; this.textContent = 'Exportar PDF';
+    };
+    pintarLista();
+  }
+
   main.querySelectorAll('[data-dec]').forEach(b => b.onclick = async function () {
     const s = R.porAprobar[this.dataset.dec], ok = this.dataset.a === '1';
     const nota = ok ? '' : (prompt('Motivo del rechazo (opcional):') || '');
