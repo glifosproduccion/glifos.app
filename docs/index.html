@@ -1771,8 +1771,17 @@ function pintarPresupuesto(mensaje) {
   document.getElementById('infI').onclick = function () { exportar('interno', this); };
 }
 
-function opcionesPartida(sel, excluir) {
-  return PRES.partidas.filter(p => p.id !== excluir).map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.id)} · ${esc(p.grupo)} · ${esc(p.concepto || p.categoria)}</option>`).join('');
+function opcionesPartida(sel, excluir, conZonas) {
+  const ps = `<optgroup label="Partidas">` + PRES.partidas.filter(p => p.id !== excluir).map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.id)} · ${esc(p.grupo)} · ${esc(p.concepto || p.categoria)}</option>`).join('') + `</optgroup>`;
+  if (!conZonas) return ps;
+  const cats = {};
+  (PRES.zonas || []).filter(z => z.monto > 0 && !z.confirmado).forEach(z => { (cats[z.categoria] = cats[z.categoria] || []).push(z); });
+  return ps + Object.keys(cats).map(c => `<optgroup label="Ítems de zonas · ${esc(c)}">` + cats[c].map(z => `<option value="${esc(z.id)}" ${z.id === sel ? 'selected' : ''}>${esc(c)} · ${esc(z.item)} (${esc(z.zona)})</option>`).join('') + `</optgroup>`).join('');
+}
+function buscarOrigen(id) {
+  const p = PRES.partidas.find(x => x.id === id); if (p) return p;
+  const z = (PRES.zonas || []).find(x => x.id === id);
+  return z ? { id: z.id, concepto: z.item + ' (' + z.zona + ')', categoria: z.categoria, presupuesto: z.monto, comprometido: 0, pagado: 0 } : null;
 }
 function libreDe(p) { return p ? p.presupuesto - Math.max(p.comprometido, p.pagado) : 0; }
 
@@ -1783,7 +1792,7 @@ function moverDineroUI() {
   const main = app.querySelector('main'), P = PRES;
   const pr = P.partidas.find(p => p.categoria === 'Por repartir');
   main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:14px">
-      <div><label>Sale de</label><select id="de">${opcionesPartida(pr ? pr.id : '')}</select><div class="sub" id="libDe" style="font-size:12px;margin-top:4px"></div></div>
+      <div><label>Sale de</label><select id="de">${opcionesPartida(pr ? pr.id : '', '', true)}</select><div class="sub" id="libDe" style="font-size:12px;margin-top:4px"></div></div>
       <div><label>Va a</label><select id="a"><option value="">Elige</option>${opcionesPartida('')}</select><div class="sub" id="libA" style="font-size:12px;margin-top:4px"></div></div>
       <div><label>Cuánto (USD)</label><input id="monto" type="number" inputmode="decimal" min="0" step="0.01"></div>
       <div><label>Por qué</label><textarea id="motivo" placeholder="Ej.: la cotización de pintura llegó en 23.000"></textarea></div>
@@ -1792,7 +1801,7 @@ function moverDineroUI() {
       <button class="boton" id="ok">Confirmar</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
   const $ = id => document.getElementById(id);
   const pintar = () => {
-    const de = P.partidas.find(p => p.id === $('de').value), a = P.partidas.find(p => p.id === $('a').value), m = Number($('monto').value) || 0;
+    const de = buscarOrigen($('de').value), a = P.partidas.find(p => p.id === $('a').value), m = Number($('monto').value) || 0;
     $('libDe').textContent = de ? 'Tiene ' + fUSD(de.presupuesto) + ' · libres ' + fUSD(libreDe(de)) : '';
     $('libA').textContent = a ? 'Tiene ' + fUSD(a.presupuesto) : '';
     $('queda').innerHTML = `<h2>Así queda</h2><table class="tabla"><tr><th>Partida</th><th>Antes</th><th>Después</th></tr>

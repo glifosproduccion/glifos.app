@@ -605,8 +605,8 @@ function presupuestoDatos(token) {
   const partidas = leerPartidas_().map(function (p) { delete p.fila; return p; });
   const pr = partidas.filter(function (p) { return p.categoria === 'Por repartir'; })[0];
   const hz = hoja_('Zonas'), nz = Math.max(0, hz.getLastRow() - 16);
-  const zonas = nz ? hz.getRange(17, 1, nz, 15).getValues().filter(function (f) { return f[2] && f[14]; }).map(function (f) {
-    return { zona: f[0], item: f[2], monto: Number(f[12]) || 0, estado: f[9], nota: f[13], categoria: f[14] };
+  const zonas = nz ? hz.getRange(17, 1, nz, 15).getValues().map(function (f, i) { f.i = i; return f; }).filter(function (f) { return f[2] && f[14]; }).map(function (f) { const i = f.i;
+    return { id: 'Z' + (i + 17), zona: f[0], item: f[2], monto: Number(f[12]) || 0, confirmado: f[10] !== '' && f[10] !== null, estado: f[9], nota: f[13], categoria: f[14] };
   }) : [];
   return { total: total, grupos: lista, partidas: partidas, porRepartir: pr ? pr.presupuesto : 0, zonas: zonas,
            desembolsos: leerDesembolsos_(), movimientos: leerMovimientos_() };
@@ -625,6 +625,7 @@ function moverDinero(token, deId, aId, monto, motivo) {
   if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
   if (!String(motivo || '').trim()) throw new Error('Escribe el motivo del movimiento.');
   if (deId === aId) throw new Error('Elige dos partidas distintas.');
+  if (String(deId).charAt(0) === 'Z') { moverDesdeZona_(yo, deId, aId, monto, String(motivo).trim()); SpreadsheetApp.flush(); return presupuestoDatos(token); }
   conBloqueo_(function () {
     const ps = leerPartidas_();
     const de = ps.filter(function (p) { return p.id === deId; })[0], a = ps.filter(function (p) { return p.id === aId; })[0];
@@ -637,6 +638,31 @@ function moverDinero(token, deId, aId, monto, motivo) {
   });
   SpreadsheetApp.flush();
   return presupuestoDatos(token);
+}
+
+/** Baja un ítem de la hoja Zonas. Lo que baja entra solo a Por repartir (su fórmula resta Zonas); si el destino es otra partida, se pasa de Por repartir a ella. */
+function moverDesdeZona_(yo, deId, aId, monto, motivo) {
+  conBloqueo_(function () {
+    const fila = Number(String(deId).slice(1));
+    const hz = hoja_('Zonas');
+    if (!(fila >= 17)) throw new Error('No encontré el ítem.');
+    const f = hz.getRange(fila, 1, 1, 15).getValues()[0];
+    const vigente = Number(f[12]) || 0, item = f[2];
+    if (!item) throw new Error('No encontré el ítem.');
+    if (f[10] !== '' && f[10] !== null) throw new Error(item + ' ya tiene un monto confirmado. Cámbialo en la hoja Zonas.');
+    if (monto > vigente + 0.001) throw new Error(item + ' solo tiene ' + vigente + ' USD.');
+    const ps = leerPartidas_();
+    const pr = ps.filter(function (p) { return p.categoria === 'Por repartir'; })[0];
+    const a = ps.filter(function (p) { return p.id === aId; })[0];
+    if (!a) throw new Error('No encontré la partida de destino.');
+    const nuevo = vigente - monto, cant = Number(f[3]) || 0, dias = Number(f[5]) || 0;
+    const porDia = f[7] === 'Por persona al día' || f[7] === 'Por unidad al día';
+    const divisor = (cant || 1) * (porDia ? (dias || 1) : 1);
+    if (!cant) hz.getRange(fila, 4).setValue(1);
+    hz.getRange(fila, 7).setValue(nuevo / divisor);
+    if (pr && a.id !== pr.id) { ajustarPresupuesto_(pr.fila, -monto); ajustarPresupuesto_(a.fila, monto); }
+    registrarMovimiento_(yo, f[14] + ' · ' + item + ' (' + f[0] + ')', a.id + ' · ' + (a.concepto || a.categoria), monto, motivo);
+  });
 }
 
 function editarPartida(token, id, d) {
