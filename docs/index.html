@@ -1714,7 +1714,7 @@ async function formularioGasto(formas) {
     const o = orig.find(x => x.key === $('go').value), nuevo = $('go').value === 'NUEVO', mm = Number($('gm').value) || 0;
     $('gol').textContent = o ? 'Disponible ' + fUSD(o.monto) : '';
     $('gnuevo').classList.toggle('oculto', !nuevo);
-    if (nuevo) $('gnt').textContent = 'Se crea el ítem "' + ($('gc').value || 'lo que se pagó') + '"' + ($('gcat').value ? ' en ' + $('gcat').value : '') + ' y ' + (mm ? 'los ' + fUSD(mm) : 'el monto') + ' sale de Sin asignar (' + fUSD(sinAsig) + (mm ? ' → ' + fUSD(sinAsig - mm) : '') + '). El total no sube.';
+    if (nuevo) $('gnt').textContent = 'Se crea el ítem "' + ($('gc').value || 'lo que se pagó') + '"' + ($('gcat').value ? ' en ' + $('gcat').value : '') + ' y ' + (mm ? 'los ' + fUSD(mm) + ' salen' : 'el monto sale') + ' de Sin asignar (' + fUSD(sinAsig) + (mm ? ' → ' + fUSD(sinAsig - mm) : '') + '). El total no sube.';
     const multi = o && o.lugares.length > 1;
     $('glugarCaja').classList.toggle('oculto', !multi);
     if (multi && $('glugar').dataset.k !== o.key) { $('glugar').dataset.k = o.key; $('glugar').innerHTML = o.lugares.map(l => `<option value="${esc(l.id)}">${l.zona === 'Central' ? 'Todo el festival' : esc(l.zona)}</option>`).join(''); }
