@@ -72,6 +72,7 @@ function listarAcuerdos(token) {
   soloDireccion_(sesion_(token));
   return leerAcuerdos_().reverse().map(function (a) {
     a.enlace = a.estado === 'Enviado' ? enlaceAcuerdo_(a.clave) : '';
+    a.acceso = a.estado === 'Confirmado' ? !!buscarPersona_(normalizar_(a.correo)) : false;
     delete a.clave;
     return a;
   });
@@ -355,14 +356,27 @@ function darAcceso_(a, carpeta) {
     if (normalizar_(filas[i][2]) === a.correo) {
       const f = filas[i];
       h.getRange(i + 2, 1, 1, 8).setValues([[f[0] || siguienteIdPersona_(filas), f[1] || a.nombre, f[2], f[3],
-        f[4] || a.area, f[5] && f[5] !== 'Sin acceso' ? f[5] : a.nivel, 'Activo', f[7] || carpeta]]);
+        f[4] || a.area, f[5] && f[5] !== 'Sin acceso' ? f[5] : a.nivel, f[6] === 'Activo' ? 'Activo' : 'Inactivo', f[7] || carpeta]]);
       return;
     }
   }
   // Primera fila sin correo (la pestaña tiene listas desplegables ya puestas)
   let libre = filas.findIndex(function (f) { return !f[2]; });
   const fila = libre >= 0 ? libre + 2 : n + 2;
-  h.getRange(fila, 1, 1, 8).setValues([[siguienteIdPersona_(filas), a.nombre, a.correo, '', a.area, a.nivel, 'Activo', carpeta]]);
+  // Queda sin acceso hasta que Dirección lo active desde Acuerdos → Confirmados.
+  h.getRange(fila, 1, 1, 8).setValues([[siguienteIdPersona_(filas), a.nombre, a.correo, '', a.area, a.nivel, 'Inactivo', carpeta]]);
+}
+
+try { API_PUBLICA.push('activarAcceso'); } catch (e) {}
+/** Dirección activa el acceso a la plataforma de alguien con acuerdo confirmado. No envía correo. */
+function activarAcceso(token, id) {
+  soloDireccion_(sesion_(token));
+  const a = leerAcuerdos_().filter(function (x) { return x.id === id; })[0];
+  if (!a || a.estado !== 'Confirmado') throw new Error('El acuerdo tiene que estar confirmado.');
+  const h = hoja_('Personas'), n = Math.max(h.getLastRow() - 1, 0);
+  const filas = n ? h.getRange(2, 1, n, 8).getValues() : [];
+  for (let i = 0; i < filas.length; i++) if (normalizar_(filas[i][2]) === normalizar_(a.correo)) { h.getRange(i + 2, 7).setValue('Activo'); return { ok: true }; }
+  throw new Error('No encontré a ' + a.nombre + ' en Personas.');
 }
 
 function siguienteIdPersona_(filas) {

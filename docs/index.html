@@ -1539,7 +1539,8 @@ async function verAcuerdos(mensaje) {
       <div class="m">${fUSD(a.monto)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         ${a.estado === 'Enviado' ? `<button class="mini linea" data-acc="copiar" data-i="${i}">Copiar enlace</button><button class="mini linea" data-acc="reenviar" data-i="${i}">Reenviar</button><button class="mini linea" data-acc="anular" data-i="${i}">Anular</button>` : ''}
-        ${a.pdf ? `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}</div></div>`;
+        ${a.pdf ? `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}
+        ${a.estado === 'Confirmado' ? (a.acceso ? '<span class="sub" style="font-size:12px;align-self:center">✓ Con acceso</span>' : `<button class="mini" data-acc="activar" data-i="${i}">Dar acceso</button>`) : ''}</div></div>`;
   const cuerpo = {
     enviar: porEnviar.length ? `<div class="fila"><h2>Por enviar · ${fUSD(totalPE)} USD</h2><span class="sub" style="font-size:12px">Salen de Partidas: lo comprometido que todavía no tiene acuerdo</span></div>${porEnviar.map(filaPE).join('')}` : '<div class="sub">Todo lo comprometido ya tiene su acuerdo.</div>',
     esperando: env.length ? env.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">No hay acuerdos esperando confirmación.</div>',
@@ -1561,6 +1562,13 @@ async function verAcuerdos(mensaje) {
       return;
     }
     if (this.dataset.acc === 'anular' && !confirm('¿Anular el acuerdo de ' + a.nombre + '? El enlace deja de funcionar.')) return;
+    if (this.dataset.acc === 'activar') {
+      if (!confirm('¿Dar acceso a la plataforma a ' + a.nombre + ' (' + a.correo + ')? No se le envía ningún correo: el enlace se lo mandas tú.')) return;
+      this.disabled = true;
+      try { await srv('activarAcceso', TOKEN, a.id); verAcuerdos(a.nombre + ' ya puede entrar con ' + a.correo + '. Envíale tú el enlace de la plataforma.'); }
+      catch (e) { alertar(main, e.message); this.disabled = false; }
+      return;
+    }
     this.disabled = true;
     try { await srv(this.dataset.acc === 'reenviar' ? 'reenviarAcuerdo' : 'anularAcuerdo', TOKEN, a.id); verAcuerdos(this.dataset.acc === 'reenviar' ? 'Reenviado a ' + a.correo + '.' : 'Acuerdo anulado.'); }
     catch (e) { alertar(main, e.message); this.disabled = false; }
