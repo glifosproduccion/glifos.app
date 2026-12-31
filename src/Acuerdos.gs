@@ -491,7 +491,8 @@ function acuerdosPorEnviar(token) {
   soloDireccion_(sesion_(token));
   const tienen = {};
   leerAcuerdos_().forEach(function (a) { if (a.estado !== 'Anulado') tienen[a.partida] = true; });
-  return leerPartidas_().filter(function (p) { return p.comprometido > 0 && p.nombre && !tienen[p.nombre]; })
+  const cot = cotizadoPorPartida_();
+  return leerPartidas_().filter(function (p) { return p.comprometido - (cot[p.id] || 0) > 0.001 && p.nombre && !tienen[p.nombre]; })
     .map(function (p) {
       return { id: p.id, grupo: p.grupo, categoria: p.categoria, concepto: p.concepto, proveedor: p.proveedor,
                monto: p.comprometido, condicion: p.condicion, partida: p.nombre, plan: planSugerido_(p.condicion) };
@@ -615,7 +616,7 @@ function presupuestoDatos(token) {
     return { id: 'Z' + (i + 17), zona: f[0], item: f[2], monto: Number(f[12]) || 0, confirmado: f[10] !== '' && f[10] !== null, estado: f[9], nota: f[13], categoria: f[14] };
   }) : [];
   return { total: total, grupos: lista, partidas: partidas, porRepartir: pr ? pr.presupuesto : 0, zonas: zonas,
-           desembolsos: leerDesembolsos_(), movimientos: leerMovimientos_() };
+           desembolsos: leerDesembolsos_(), movimientos: leerMovimientos_(), cotizaciones: leerCotizaciones_() };
 }
 
 function ajustarPresupuesto_(fila, delta) {
@@ -1091,6 +1092,10 @@ function registrarGasto(token, d, archivo) {
     pagos.getRange(fila, 9, 1, 3).setValues([[yo.correo, enlace, 'Gasto directo · ' + String(d.concepto).trim() + (d.nota ? ' · ' + String(d.nota).trim() : '')]]);
     if (Number(d.comision) > 0) pagos.getRange(fila, 14).setValue(Number(d.comision));
     pagos.getRange(fila, 15).setValue('EGR ' + egr);
+    if (d.cotizacion) {
+      const c = leerCotizaciones_().filter(function (x) { return x.id === d.cotizacion; })[0];
+      if (c) { hoja_('Cotizaciones').getRange(c.fila, 7).setValue('Pagada'); hoja_('Cotizaciones').getRange(c.fila, 11).setValue('EGR ' + egr); }
+    }
   });
   return pagosResumen(token);
 }
@@ -1179,4 +1184,87 @@ function exportarGastos(token, f) {
   const it = madre.getFoldersByName('Egresos'), carpeta = it.hasNext() ? it.next() : madre.createFolder('Egresos');
   const pdf = carpeta.createFile(Utilities.newBlob(html, 'text/html', 'x.html').getAs('application/pdf').setName(nombre));
   return { url: pdf.getUrl(), nombre: nombre };
+}
+
+
+/* ───── Cotizaciones dentro de cada muro (reservan sin pagar) ───── */
+try { API_PUBLICA.push('agregarCotizacion', 'editarCotizacion'); } catch (e) {}
+const ESTADOS_COT = ['Por aprobar', 'Aprobada', 'Pagada', 'Rechazada'];
+
+function hojaCotizaciones_() {
+  const libro = hoja_('Partidas').getParent();
+  let h = libro.getSheetByName('Cotizaciones');
+  if (!h) { h = libro.insertSheet('Cotizaciones'); h.getRange(1, 1, 1, 12).setValues([['ID', 'Partida', 'Qué es', 'Proveedor', 'Detalle', 'Monto USD', 'Estado', 'Archivo', 'Fecha', 'Registró', 'N.º de egreso', 'Nota']]); }
+  return h;
+}
+
+function leerCotizaciones_() {
+  const h = hojaCotizaciones_(), n = Math.max(0, h.getLastRow() - 1);
+  if (!n) return [];
+  return h.getRange(2, 1, n, 12).getValues().map(function (f, i) {
+    return { fila: i + 2, id: String(f[0]), partida: String(f[1]), tipo: f[2], proveedor: f[3], detalle: f[4], monto: Number(f[5]) || 0,
+             estado: f[6] || 'Por aprobar', archivo: f[7], fecha: f[8] instanceof Date ? Utilities.formatDate(f[8], 'America/Caracas', 'dd/MM/yyyy') : String(f[8] || ''),
+             quien: f[9], egreso: f[10], nota: f[11] };
+  }).filter(function (c) { return c.id; });
+}
+
+function cotizadoPorPartida_() {
+  const m = {};
+  leerCotizaciones_().forEach(function (c) { if (c.estado !== 'Rechazada') m[c.partida] = (m[c.partida] || 0) + c.monto; });
+  return m;
+}
+
+function nombreMuro_(p) { return p.categoria === 'Fachadas' ? p.proveedor : (p.concepto || p.categoria); }
+
+function agregarCotizacion(token, d, archivo) {
+  const yo = soloDireccion_(sesion_(token));
+  const monto = Math.round(Number(d.monto) * 100) / 100;
+  const p = leerPartidas_().filter(function (x) { return x.id === d.partida; })[0];
+  if (!p) throw new Error('No encontré el muro.');
+  if (!String(d.tipo || '').trim()) throw new Error('Elige qué es.');
+  if (!String(d.proveedor || '').trim()) throw new Error('Escribe el proveedor.');
+  if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
+  const libre = p.presupuesto - Math.max(p.comprometido, p.pagado);
+  if (monto > libre + 0.001) throw new Error('Al muro solo le quedan ' + libre + ' USD libres. Usa "Mover" para traer dinero de la reserva.');
+  let id = '';
+  conBloqueo_(function () {
+    const h = hojaCotizaciones_(), lista = leerCotizaciones_();
+    const n = lista.reduce(function (m, c) { const k = Number(String(c.id).replace(/\D/g, '')) || 0; return Math.max(m, k); }, 0) + 1;
+    id = 'COT ' + n;
+    let enlace = '';
+    if (archivo && archivo.base64) {
+      const sub = function (padre, nombre) { const it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); };
+      const carpeta = sub(sub(carpetaDeConfig_('04 Pagos y comprobantes'), 'Cotizaciones'), nombreMuro_(p));
+      const limpio = function (t) { return String(t || '').replace(/[\\:*?"<>|_\/]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+      const ext = (String(archivo.name || '').match(/\.[A-Za-z0-9]+$/) || [''])[0];
+      const base = id + '_' + limpio(nombreMuro_(p)) + '_' + limpio(d.tipo) + '_' + limpio(d.proveedor);
+      enlace = carpeta.createFile(Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream', base + ext)).getUrl();
+    }
+    h.getRange(h.getLastRow() + 1, 1, 1, 12).setValues([[id, p.id, String(d.tipo).trim(), String(d.proveedor).trim(), String(d.detalle || '').trim(), monto,
+      'Por aprobar', enlace, new Date(), yo.correo, '', String(d.nota || '').trim()]]);
+  });
+  SpreadsheetApp.flush();
+  return presupuestoDatos(token);
+}
+
+function editarCotizacion(token, id, c) {
+  soloDireccion_(sesion_(token));
+  const x = leerCotizaciones_().filter(function (k) { return k.id === id; })[0];
+  if (!x) throw new Error('No encontré la cotización.');
+  if (x.estado === 'Pagada') throw new Error('Esta cotización ya está pagada.');
+  const estado = c.estado || x.estado;
+  if (ESTADOS_COT.indexOf(estado) < 0 || estado === 'Pagada') throw new Error('Estado no válido.');
+  const monto = c.monto === undefined || c.monto === '' ? x.monto : Math.round(Number(c.monto) * 100) / 100;
+  if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
+  const p = leerPartidas_().filter(function (k) { return k.id === x.partida; })[0];
+  const antes = x.estado === 'Rechazada' ? 0 : x.monto, despues = estado === 'Rechazada' ? 0 : monto;
+  if (p && despues - antes > 0.001) {
+    const libre = p.presupuesto - Math.max(p.comprometido, p.pagado);
+    if (despues - antes > libre + 0.001) throw new Error('Al muro solo le quedan ' + libre + ' USD libres.');
+  }
+  const h = hojaCotizaciones_();
+  h.getRange(x.fila, 6, 1, 2).setValues([[monto, estado]]);
+  if (c.nota !== undefined) h.getRange(x.fila, 12).setValue(String(c.nota || '').trim());
+  SpreadsheetApp.flush();
+  return presupuestoDatos(token);
 }
