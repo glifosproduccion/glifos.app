@@ -1112,7 +1112,7 @@ function formularioPago(s, formas) {
       const archivo = await leerArchivos(document.getElementById('comp'));
       await srv('registrarPago', TOKEN, s.id, { forma: forma.value, tasa: tasa.value, comision: document.getElementById('com').value, monto: montoP.value }, archivo);
       arrancarSilencioso('pagar');
-    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar pago'; }
+    } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); err.scrollIntoView({ block: 'center', behavior: 'smooth' }); this.disabled = false; this.textContent = 'Guardar pago'; }
   };
 }
 
