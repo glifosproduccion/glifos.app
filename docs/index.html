@@ -1083,7 +1083,8 @@ function formularioPago(s, formas) {
       <div><label>Bs a transferir</label><div id="bs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#EFEAE3;border:0">—</div></div>
     </div>
     <div><label for="com">Comisión de la plataforma (USD)</label><input id="com" type="number" inputmode="decimal" step="0.01" value="0"></div>
-    <div><label for="comp">Comprobante o recibo</label><input id="comp" type="file" accept="image/*,application/pdf"></div>
+    <div><label for="comp">Comprobantes o recibos</label><input id="comp" type="file" accept="image/*,application/pdf" multiple>
+      <div class="sub" style="font-size:12px;margin-top:4px">Si la transferencia se hizo en varias partes, selecciona todos los comprobantes juntos.</div></div>
     <div id="tasasCaja"></div>
     <p class="alerta oculto" id="err"></p>
     <button class="boton" id="guardar">Guardar pago</button>
@@ -1108,7 +1109,7 @@ function formularioPago(s, formas) {
     const err = document.getElementById('err'); err.classList.add('oculto');
     this.disabled = true; this.textContent = 'Guardando…';
     try {
-      const archivo = await leerArchivo(document.getElementById('comp'));
+      const archivo = await leerArchivos(document.getElementById('comp'));
       await srv('registrarPago', TOKEN, s.id, { forma: forma.value, tasa: tasa.value, comision: document.getElementById('com').value, monto: montoP.value }, archivo);
       arrancarSilencioso('pagar');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar pago'; }
@@ -1116,6 +1117,11 @@ function formularioPago(s, formas) {
 }
 
 /* ───────── Utilidades ───────── */
+function leerArchivos(input) {
+  const fs = [...(input.files || [])];
+  if (fs.some(f => f.size > 15 * 1024 * 1024)) return Promise.reject(new Error('Un archivo pesa más de 15 MB.'));
+  return Promise.all(fs.map(f => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, mime: f.type, base64: String(r.result).split(',')[1] }); r.onerror = () => mal(new Error('No se pudo leer ' + f.name + '.')); r.readAsDataURL(f); })));
+}
 function leerArchivo(input) {
   const f = input.files && input.files[0];
   if (!f) return Promise.resolve(null);
@@ -1691,7 +1697,7 @@ async function verPagos(tab) {
       <div class="m">${usd(s.monto)}</div><div style="display:flex;gap:6px"><button class="mini linea" data-dec="${i}" data-a="0">Rechazar</button><button class="mini" style="background:#000;color:#fff;border-color:#000" data-dec="${i}" data-a="1">Aprobar</button></div></div>`; };
   const itCal = s => `<div class="cuota"><span class="dot">${esc((s.descripcion.match(/Cuota (\d+)/) || ['', '·'])[1])}</span><div><div class="t" style="font-size:14px">${esc(s.proveedor)}</div><div class="sub">${esc(s.necesario)} · ${esc(s.descripcion.split(' · ')[0])}</div></div><div class="m" style="font-size:16px">${usd(s.monto)}</div></div>`;
   const tipoChip = t => `<span class="chip" style="background:${t === 'Gasto directo' ? '#FF4800' : '#000'};color:${t === 'Gasto directo' ? '#000' : '#fff'};font-size:10px;padding:2px 6px;margin-left:6px">${esc(t)}</span>`;
-  const itHist = p => `<div class="it"><div><div class="t">${p.egr ? `<span class="sub" style="font-size:12px;margin-right:6px">${esc(p.egr)}</span>` : ''}${esc(String(p.detalle || '').replace(/^Gasto directo · /, '') || p.partida)}${tipoChip(p.tipo)}</div><div class="sub">${esc(p.categoria || p.partida)}${p.grupo ? ' · ' + esc(p.grupo) : ''}${p.comision ? ' · comisión ' + usd(p.comision) : ''}</div></div><div class="sub">${esc(p.fecha)}<br>${esc(p.forma)}${p.tasa ? ' · tasa ' + esc(p.tasa) : ''}</div><div class="m">${usd(p.monto)}</div>${p.comprobante ? `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" target="_blank" href="${esc(p.comprobante)}">Comprobante</a>` : '<span></span>'}</div>`;
+  const itHist = p => `<div class="it"><div><div class="t">${p.egr ? `<span class="sub" style="font-size:12px;margin-right:6px">${esc(p.egr)}</span>` : ''}${esc(String(p.detalle || '').replace(/^Gasto directo · /, '') || p.partida)}${tipoChip(p.tipo)}</div><div class="sub">${esc(p.categoria || p.partida)}${p.grupo ? ' · ' + esc(p.grupo) : ''}${p.comision ? ' · comisión ' + usd(p.comision) : ''}</div></div><div class="sub">${esc(p.fecha)}<br>${esc(p.forma)}${p.tasa ? ' · tasa ' + esc(p.tasa) : ''}</div><div class="m">${usd(p.monto)}</div>${p.comprobante ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${String(p.comprobante).split(/\s+/).filter(String).map((u, i, a) => `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" target="_blank" href="${esc(u)}">Comprobante${a.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}</div>` : '<span></span>'}</div>`;
   const cuerpo = {
     aprobar: R.porAprobar.length ? R.porAprobar.map(itAprobar).join('') : '<div class="sub">No hay pedidos por aprobar.</div>',
     pagar: R.porPagar.length ? R.porPagar.map(itPagar).join('') + '<div class="sub" style="font-size:12px">Al registrar: forma de pago, tasa del día si es en Bs, comisión y comprobante.</div>' : '<div class="sub">No hay pagos pendientes.</div>',
@@ -1742,7 +1748,7 @@ async function verPagos(tab) {
     $('fLimpiar').onclick = () => { PAG_FILTRO = {}; verPagos('historial'); };
     $('csvG').onclick = () => {
       const filas = [['N.º', 'Fecha', 'Concepto', 'Tipo', 'Sale de', 'Grupo', 'Monto USD', 'Forma de pago', 'Tasa', 'Bs', 'Comisión USD', 'Comprobante']]
-        .concat(filtrar().map(p => [p.egr, p.fecha, String(p.detalle || '').replace(/^Gasto directo · /, ''), p.tipo, p.partida, p.grupo, p.monto, p.forma, p.tasa, p.bs, p.comision, p.comprobante]));
+        .concat(filtrar().map(p => [p.egr, p.fecha, String(p.detalle || '').replace(/^Gasto directo · /, ''), p.tipo, p.partida, p.grupo, p.monto, p.forma, p.tasa, p.bs, p.comision, String(p.comprobante || '').replace(/\s+/g, ' ')]));
       const csv = '\ufeff' + filas.map(f => f.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(';')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'Egresos GLYFOS.csv'; a.click();
     };
@@ -1789,7 +1795,7 @@ async function formularioGasto(formas) {
       <div class="dos"><div><label for="gt">Tasa (Bs por USD)</label><input id="gt" type="number" inputmode="decimal" step="0.01"></div>
         <div><label>Bs pagados</label><div id="gbs" class="tarjeta" style="height:48px;justify-content:center;padding:0 12px;background:#EFEAE3;border:0">—</div></div></div>
       <div><label for="gcom">Comisión (USD, si hubo)</label><input id="gcom" type="number" inputmode="decimal" step="0.01" value="0"></div>
-      <div><label for="gcomp">Comprobante (foto o PDF)</label><input id="gcomp" type="file" accept="image/*,application/pdf"></div>
+      <div><label for="gcomp">Comprobantes (foto o PDF)</label><input id="gcomp" type="file" accept="image/*,application/pdf" multiple><div class="sub" style="font-size:12px;margin-top:4px">Puedes subir varios si se pagó en partes.</div></div>
       <div><label for="gn">Nota (opcional)</label><input id="gn"></div></div>
     <div style="display:flex;flex-direction:column;gap:16px"><div id="tasasCaja"></div><p class="alerta oculto" id="err"></p>
       <button class="boton" id="guardar">Guardar gasto</button><button class="enlace" id="volver">Cancelar</button></div></div>`;
@@ -1813,7 +1819,7 @@ async function formularioGasto(formas) {
   $('guardar').onclick = async function () {
     const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
     try {
-      const archivo = await leerArchivo($('gcomp'));
+      const archivo = await leerArchivos($('gcomp'));
       await srv('registrarGasto', TOKEN, { fecha: $('gf').value, concepto: $('gc').value, categoria: $('gcat').value, origen: (o => o && o.lugares.length > 1 ? $('glugar').value : (o && o.lugares.length === 1 ? o.lugares[0].id : $('go').value))(orig.find(x => x.key === $('go').value)), monto: $('gm').value, forma: $('gp').value, tasa: $('gt').value, comision: $('gcom').value, nota: $('gn').value, cotizacion: pre ? pre.cotizacion : '' }, archivo);
       GASTO_PRE = null; verPagos('historial');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar gasto'; }

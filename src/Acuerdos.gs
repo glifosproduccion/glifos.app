@@ -812,7 +812,7 @@ function exportarInforme(token, tipo) {
       return '<tr><td ' + tdl + '>' + e(p.grupo) + '</td><td ' + tdl + '>' + e(p.concepto || p.categoria) + '</td><td ' + tdl + '>' + e(p.proveedor) + '</td><td ' + td + '>' + n(p.presupuesto) + '</td><td ' + td + '>' + n(p.comprometido) + '</td><td ' + tdl + '>' + e(p.condicion) + '</td></tr>';
     }).join('') + '</table><p style="color:#555">Las zonas (operación y público) están en la hoja Zonas y suman ' + n(P.total.presupuesto - P.partidas.reduce(function (t, p) { return t + p.presupuesto; }, 0)) + ' USD.</p>';
   html += h2('4. Pagos realizados') + (pagos.length ? '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Fecha</th><th ' + thl + '>Partida</th><th ' + thl + '>Detalle</th><th ' + th + '>USD</th><th ' + thl + '>Forma</th><th ' + th + '>Tasa</th><th ' + thl + '>Comprobante</th></tr>' +
-    pagos.map(function (p) { return '<tr><td ' + tdl + '>' + e(p.fecha) + '</td><td ' + tdl + '>' + e(p.partida) + '</td><td ' + tdl + '>' + e(p.detalle) + '</td><td ' + td + '>' + n2(p.monto) + '</td><td ' + tdl + '>' + e(p.forma) + '</td><td ' + td + '>' + (p.tasa ? n2(p.tasa) : '') + '</td><td ' + tdl + '>' + (p.comprobante ? '<a href="' + e(p.comprobante) + '">Ver</a>' : '') + '</td></tr>'; }).join('') + '</table>'
+    pagos.map(function (p) { return '<tr><td ' + tdl + '>' + e(p.fecha) + '</td><td ' + tdl + '>' + e(p.partida) + '</td><td ' + tdl + '>' + e(p.detalle) + '</td><td ' + td + '>' + n2(p.monto) + '</td><td ' + tdl + '>' + e(p.forma) + '</td><td ' + td + '>' + (p.tasa ? n2(p.tasa) : '') + '</td><td ' + tdl + '>' + enlacesHtml_(p.comprobante, e, '') + '</td></tr>'; }).join('') + '</table>'
     : '<p style="border:1px dashed #999;padding:8px;color:#555">Todavía no hay pagos registrados.</p>');
   html += h2('5. Movimientos entre partidas') + (P.movimientos.length ? '<table style="width:100%;border-collapse:collapse;font-size:8.5pt"><tr><th ' + thl + '>Fecha</th><th ' + thl + '>Quién</th><th ' + thl + '>Sale de</th><th ' + thl + '>Va a</th><th ' + th + '>Monto</th><th ' + thl + '>Motivo</th></tr>' +
     P.movimientos.slice().reverse().map(function (m) { return '<tr><td ' + tdl + '>' + e(m.fecha) + '</td><td ' + tdl + '>' + e(m.quien) + '</td><td ' + tdl + '>' + e(m.de) + '</td><td ' + tdl + '>' + e(m.a) + '</td><td ' + td + '>' + n(m.monto) + '</td><td ' + tdl + '>' + e(m.motivo) + '</td></tr>'; }).join('') + '</table>'
@@ -1114,7 +1114,7 @@ function registrarGasto(token, d, archivo) {
   }
   const fecha = d.fecha ? new Date(d.fecha + 'T12:00:00') : new Date();
   const egr = siguienteEgreso_();
-  const enlace = archivo && archivo.base64 ? guardarEgreso_(archivo, egr, fecha, String(d.concepto).trim(), carpeta) : '';
+  const enlace = tieneArchivos_(archivo) ? guardarEgreso_(archivo, egr, fecha, String(d.concepto).trim(), carpeta) : '';
   conBloqueo_(function () {
     const pagos = hoja_('Pagos');
     const fila = primeraFilaLibrePagos_(pagos);
@@ -1156,6 +1156,19 @@ function siguienteEgreso_() {
 
 /** Guarda el comprobante como "EGR 1_28/12/26_Nombre del egreso_Categoría". */
 function guardarEgreso_(archivo, n, fecha, nombre, categoria) {
+  if (Array.isArray(archivo)) {
+    const xs = archivo.filter(function (a) { return a && a.base64; });
+    if (xs.length === 1) return guardarUnEgreso_(xs[0], n, fecha, nombre, categoria, '');
+    return xs.map(function (a, i) { return guardarUnEgreso_(a, n, fecha, nombre, categoria, ' (' + (i + 1) + ' de ' + xs.length + ')'); }).join('\n');
+  }
+  return guardarUnEgreso_(archivo, n, fecha, nombre, categoria, '');
+}
+function tieneArchivos_(a) { return Array.isArray(a) ? a.some(function (x) { return x && x.base64; }) : !!(a && a.base64); }
+function enlacesHtml_(texto, e, vacio) {
+  const us = String(texto || '').split(/\s+/).filter(String);
+  return us.length ? us.map(function (u, i) { return '<a href="' + e(u) + '">Ver' + (us.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join(' ') : vacio;
+}
+function guardarUnEgreso_(archivo, n, fecha, nombre, categoria, sufijo) {
   const sub = function (padre, nombre) { const it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); };
   const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const mes = Utilities.formatDate(fecha, 'America/Caracas', 'yyyy-MM') + ' ' + MESES[Number(Utilities.formatDate(fecha, 'America/Caracas', 'M')) - 1];
@@ -1163,7 +1176,7 @@ function guardarEgreso_(archivo, n, fecha, nombre, categoria) {
   const ext = (String(archivo.name || '').match(/\.[A-Za-z0-9]+$/) || [''])[0];
   const limpio = function (t) { return String(t || '').replace(/[\\:*?"<>|_]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   const base = 'EGR ' + n + '_' + Utilities.formatDate(fecha, 'America/Caracas', 'dd/MM/yy') + '_' + limpio(nombre).slice(0, 60) + '_' + limpio(categoria);
-  const blob = Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream', base + ext);
+  const blob = Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream', base + sufijo + ext);
   return carpeta.createFile(blob).getUrl();
 }
 
@@ -1206,7 +1219,7 @@ function exportarGastos(token, f) {
       return '<td style="border-left:1.5px solid #000;padding:8px 10px"><div style="font-size:7pt">' + k[0].toUpperCase() + '</div><div style="font-size:14pt;font-weight:bold">' + n(k[1]) + '</div></td>'; }).join('') + '</tr></table>' +
     (lista.length ? '<table style="width:100%;border-collapse:collapse;margin-top:14px"><tr><th ' + th + '>N.º</th><th ' + th + '>Fecha</th><th ' + th + '>Concepto</th><th ' + th + '>Sale de</th><th ' + th + '>Tipo</th><th ' + thr + '>USD</th><th ' + th + '>Forma</th><th ' + thr + '>Tasa</th><th ' + thr + '>Bs</th><th ' + th + '>Comprobante</th></tr>' +
       lista.map(function (p) {
-        return '<tr><td ' + td + '><b>' + e(p.egr) + '</b></td><td ' + td + '>' + e(p.fecha) + '</td><td ' + td + '>' + e(String(p.detalle || '').replace(/^Gasto directo · /, '')) + '</td><td ' + td + '>' + e(p.categoria || p.partida) + (p.grupo ? '<br><span style="color:#555">' + e(p.grupo) + '</span>' : '') + '</td><td ' + td + '>' + e(p.tipo) + '</td><td ' + tdr + '><b>' + n(p.monto) + '</b></td><td ' + td + '>' + e(p.forma) + '</td><td ' + tdr + '>' + (p.tasa ? n(p.tasa) : '') + '</td><td ' + tdr + '>' + (p.bs ? n(p.bs) : '') + '</td><td ' + td + '>' + (p.comprobante ? '<a href="' + e(p.comprobante) + '">Ver</a>' : '—') + '</td></tr>';
+        return '<tr><td ' + td + '><b>' + e(p.egr) + '</b></td><td ' + td + '>' + e(p.fecha) + '</td><td ' + td + '>' + e(String(p.detalle || '').replace(/^Gasto directo · /, '')) + '</td><td ' + td + '>' + e(p.categoria || p.partida) + (p.grupo ? '<br><span style="color:#555">' + e(p.grupo) + '</span>' : '') + '</td><td ' + td + '>' + e(p.tipo) + '</td><td ' + tdr + '><b>' + n(p.monto) + '</b></td><td ' + td + '>' + e(p.forma) + '</td><td ' + tdr + '>' + (p.tasa ? n(p.tasa) : '') + '</td><td ' + tdr + '>' + (p.bs ? n(p.bs) : '') + '</td><td ' + td + '>' + enlacesHtml_(p.comprobante, e, '—') + '</td></tr>';
       }).join('') + '<tr><td colspan="5" style="padding:6px 5px;border-top:1.5px solid #000"><b>Total</b></td><td style="text-align:right;padding:6px 5px;border-top:1.5px solid #000"><b>' + n(total) + '</b></td><td colspan="4" style="border-top:1.5px solid #000"></td></tr></table>'
       : '<p style="border:1px dashed #999;padding:8px;color:#555;margin-top:14px">No hay egresos con estos filtros.</p>') +
     '<p style="color:#555;font-size:7.5pt;margin-top:20px">GLYFOS © · Generado desde la app de producción por ' + e(yo.nombre || yo.correo) + ' el ' + hoy + '</p></body></html>';

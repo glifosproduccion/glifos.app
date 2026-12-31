@@ -254,7 +254,7 @@ function registrarPago(token, id, pago, archivo) {
   const usaTasa = pago.forma.indexOf('Bolívares') === 0 || pago.forma === 'USDT (Binance)';
   const tasa = Number(pago.tasa);
   if (usaTasa && !(tasa > 0)) throw new Error('Escribe la tasa del día.');
-  if (!archivo || !archivo.base64) throw new Error('Sube el comprobante.');
+  if (!tieneArchivos_(archivo)) throw new Error('Sube el comprobante.');
 
   const s = leerFila_(hoja_('Solicitudes'), filaSolicitud_(id));
   if (s.estado !== 'Aprobada') throw new Error('Esta solicitud no está aprobada o ya se pagó.');
@@ -292,8 +292,8 @@ function registrarPago(token, id, pago, archivo) {
       MailApp.sendEmail({ to: s.correo, name: 'Glifos · Producción', subject: 'Glifos · Recibiste un pago',
         body: 'Hola, ' + s.proveedor + '.\n\nSe registró ' + (abono ? 'un abono a' : 'el pago de') + ' tu ' + s.descripcion.split(' · ')[0].toLowerCase() +
           ' por ' + monto + ' USD (' + pago.forma + ').' + (abono ? ' Quedan ' + resto + ' USD pendientes de esta cuota.' : '') + '\nTe adjuntamos el comprobante.\n\nGlifos · Producción',
-        attachments: [Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream',
-          'Comprobante ' + (archivo.name || 'pago'))] });
+        attachments: [].concat(archivo).filter(function (a) { return a && a.base64; }).map(function (a) {
+          return Utilities.newBlob(Utilities.base64Decode(a.base64), a.mime || 'application/octet-stream', 'Comprobante ' + (a.name || 'pago')); }) });
     } catch (e) { console.warn('No se pudo avisar el pago: ' + e.message); }
   } else {
     avisar_([s.correo], 'Glifos · Pago registrado: ' + s.item,
