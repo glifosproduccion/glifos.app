@@ -147,8 +147,7 @@ function enviarAcuerdo_(id) {
     replyTo: 'glyfosfestival@gmail.com',
     body: 'Hola, ' + a.nombre + '.\n\n' +
       'Te enviamos el acuerdo de pago por tu participación en GLYFOS como ' + a.cargo + ', por ' + a.monto + ' USD en ' + textoCuotas_(planAcuerdo_(a).length) + '.\n\n' +
-      'Revísalo y confírmalo aquí:\n' + enlace + '\n\n' +
-      'Al confirmarlo tendrás acceso a la plataforma de producción con este correo.\n\nGLYFOS · Producción'
+      'Revísalo y confírmalo aquí:\n' + enlace + '\n\nGLYFOS · Producción'
   });
 }
 
@@ -245,7 +244,7 @@ function confirmarAcuerdo(clave, d, archivo) {
     to: a.correo, name: 'GLYFOS · Producción', replyTo: 'glyfosfestival@gmail.com',
     subject: 'GLYFOS · Acuerdo confirmado',
     body: 'Hola, ' + a.nombre + '.\n\nTu acuerdo de pago quedó confirmado. Te adjuntamos una copia.\n\n' +
-      'Ya puedes entrar a la plataforma de producción con este correo:\n' + app + '\n\nGLYFOS · Producción',
+      'La producción te escribirá pronto con los siguientes pasos.\n\nGLYFOS · Producción',
     attachments: [pdf.getBlob()]
   });
   avisar_(correosDireccion_(), 'GLYFOS · ' + a.nombre + ' confirmó su acuerdo',

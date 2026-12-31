@@ -172,8 +172,7 @@ function listo(antes) {
   hoja.innerHTML = cabeza('Para ' + D.nombre) + `
     <div class="ok"><b>${antes ? 'Este acuerdo ya está confirmado' : 'Listo, tu acuerdo quedó confirmado'}.</b>
       ${antes ? '' : 'Te enviamos una copia en PDF a ' + esc(D.correo) + '.'}</div>
-    <div class="tarjeta" style="font-size:14px;line-height:1.5">Ya puedes entrar a la plataforma de producción con tu correo.
-      <a class="boton" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="${esc(APP)}" target="_top">Entrar a Glifos</a></div>`;
+    <div class="tarjeta" style="font-size:14px;line-height:1.5">La producción te escribirá pronto con los siguientes pasos.</div>`;
 }
 
 function leerArchivo(input) {
