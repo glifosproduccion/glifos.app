@@ -1845,34 +1845,12 @@ function pintarPresupuesto(mensaje) {
   };
   const detallePartida = p => [p.proveedor && p.proveedor !== 'Por definir' ? 'Proveedor o persona: ' + esc(p.proveedor) : '', p.condicion ? 'Condición: ' + esc(p.condicion) : '', estadoTxt(p.presupuesto, p.comprometido, p.pagado)].filter(Boolean).join('<br>');
   const muros = () => {
-    const fach = partidasDe('Fachadas'), res = P.partidas.filter(p => p.categoria === 'Reserva de fachadas');
-    const calle = partidasDe('Murales de calle'), resC = P.partidas.filter(p => p.categoria === 'Reserva de murales de calle');
-    const otros = P.partidas.filter(p => p.grupo === 'Muros' && !['Fachadas', 'Reserva de fachadas', 'Murales de calle', 'Reserva de murales de calle'].includes(p.categoria) && p.presupuesto);
-    const cotsDe = id => (P.cotizaciones || []).filter(c => c.partida === id);
-    const chipCot = { 'Por aprobar': 'color:#B33A00', 'Aprobada': 'color:#000;font-weight:600', 'Pagada': 'color:#5E5E5E', 'Rechazada': 'color:#949494;text-decoration:line-through' };
-    const cotBloque = p => {
-      const cs = cotsDe(p.id);
-      return `<div style="margin-top:8px"><div style="font-size:12px;font-weight:600">Cotizaciones del muro</div>` +
-        cs.map(c => `<div class="fila click" data-cot="${esc(c.id)}" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px dashed #E2E2E2;cursor:pointer"><div><div style="font-size:13px;${c.estado === 'Rechazada' ? 'color:#949494;text-decoration:line-through' : ''}">${esc(c.tipo)}${c.detalle ? ' · ' + esc(c.detalle) : ''}</div><div class="sub" style="font-size:12px">${esc(c.proveedor)} · ${esc(c.id)}${c.archivo ? ` · <a href="${esc(c.archivo)}" target="_blank" onclick="event.stopPropagation()">ver archivo</a>` : ''}${c.egreso ? ' · ' + esc(c.egreso) : ''}</div></div><div style="text-align:right;white-space:nowrap"><div style="font-size:13px">${fUSD(c.monto)}</div><div style="font-size:11px;${chipCot[c.estado] || ''}">${esc(c.estado)}</div></div></div>`).join('') +
-        (cs.length ? '' : '<div class="sub" style="font-size:12px;padding:4px 0">Todavía no hay cotizaciones.</div>') +
-        `<button class="mini" data-ncot="${esc(p.id)}" style="margin-top:4px">+ Agregar cotización</button></div>`;
-    };
-    const muroTxt = (p, extra) => {
-      const cot = cotsDe(p.id).filter(c => c.estado !== 'Rechazada').reduce((t, c) => t + c.monto, 0), lib = libreDe(p);
-      return [p.pagado ? fUSD(p.pagado) + ' pagado' : '', cot - p.pagado > 0 ? fUSD(cot - p.pagado) + ' cotizado' : '', fUSD(lib) + ' libre del muro', extra].filter(Boolean).join(' · ');
-    };
-    let h = fach.map(f => {
-      const r = res.find(x => String(x.concepto || '').indexOf(f.proveedor) >= 0);
-      const tot = f.presupuesto + (r ? r.presupuesto : 0), comp = f.comprometido + (r ? r.comprometido : 0), pag = f.pagado + (r ? r.pagado : 0);
-      return linea('<b>Fachada · ' + esc(f.proveedor) + '</b>', tot, esc(String(f.concepto || '').replace(/^Fachada · /, '')) + '<br>' + fUSD(f.presupuesto) + ' para el muro (pintura, equipo de altura, pasajes, hospedaje y honorario)' + (r ? ' + ' + fUSD(r.presupuesto) + ' de reserva' : '') + '<br>' + muroTxt(f, r ? fUSD(r.presupuesto - Math.max(r.comprometido, r.pagado)) + ' de reserva' : ''), barra(tot, comp, pag) + cotBloque(f), f.id, libreDe(f) > 0 ? f.id : '');
-    }).join('');
-    if (calle.length) {
-      const c = calle[0], tot = calle.reduce((t, x) => t + x.presupuesto, 0) + resC.reduce((t, x) => t + x.presupuesto, 0);
-      const comp = calle.concat(resC).reduce((t, x) => t + x.comprometido, 0), pag = calle.concat(resC).reduce((t, x) => t + x.pagado, 0);
-      h += linea('<b>Murales de calle</b>', tot, esc(c.concepto || '') + '<br>' + fUSD(c.presupuesto) + ' para los murales' + (resC.length ? ' + ' + fUSD(resC.reduce((t, x) => t + x.presupuesto, 0)) + ' de reserva' : '') + ' · ' + esc(c.proveedor || '') + '<br>' + muroTxt(c, ''), barra(tot, comp, pag) + cotBloque(c), c.id, libreDe(c) > 0 ? c.id : '');
-    }
-    h += otros.map(o => linea('<b>' + esc(o.concepto || o.categoria) + '</b>', o.presupuesto, estadoTxt(o.presupuesto, o.comprometido, o.pagado), '', o.id, libreDe(o) > 0 ? o.id : '')).join('');
-    return h;
+    const filas = murosLista(P).map(m => `<div class="click" data-muro="${esc(m.id)}" role="button" tabindex="0" style="display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:14px;padding:10px 0;border-top:1px solid #E2E2E2;cursor:pointer;align-items:baseline">
+        <span><b>${esc(m.nombre)}</b> <span class="sub" style="font-size:11px">· ${esc(m.avance)}</span></span><span style="text-align:right">${m.cotizado ? fUSD(m.cotizado) : '—'}</span><span style="text-align:right;font-weight:600">${fUSD(m.libre)}</span>
+        <div style="grid-column:1/4;height:4px;background:#D9D9D9"><div style="width:${m.base ? Math.min(100, Math.max(m.cotizado, m.pagado) / m.base * 100) : 0}%;height:4px;background:${N}"></div></div></div>`).join('');
+    const R = reservasMuros(P);
+    return `<div style="display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:11px;padding:6px 0 2px" class="sub"><span>Muro</span><span style="text-align:right">Cotizado</span><span style="text-align:right">Libre</span></div>${filas}
+      <div class="sub" style="font-size:12px;padding:10px 0 0;border-top:1px solid #E2E2E2">Reservas: ${R.map(r => fUSD(r.monto) + ' ' + r.nombre).join(' · ')}</div>`;
   };
   const categorias = g => g.categorias.map(c => {
     const ps = partidasDe(c.categoria), zs = zonasDe(c.categoria);
@@ -1918,8 +1896,7 @@ function pintarPresupuesto(mensaje) {
   main.querySelectorAll('[data-g]').forEach(r => r.onclick = () => { PRES_GRUPO = PRES_GRUPO === r.dataset.g ? '' : r.dataset.g; pintarPresupuesto(); });
   main.querySelectorAll('[data-ed]').forEach(b => b.onclick = e => { e.stopPropagation(); editarPartidaUI(P.partidas.find(p => p.id === b.dataset.ed)); });
   main.querySelectorAll('[data-mv]').forEach(b => b.onclick = e => { e.stopPropagation(); moverDineroUI(b.dataset.mv); });
-  main.querySelectorAll('[data-ncot]').forEach(b => b.onclick = e => { e.stopPropagation(); cotizacionUI(P.partidas.find(p => p.id === b.dataset.ncot)); });
-  main.querySelectorAll('[data-cot]').forEach(b => b.onclick = e => { e.stopPropagation(); const c = P.cotizaciones.find(x => x.id === b.dataset.cot); cotizacionUI(P.partidas.find(p => p.id === c.partida), c); });
+  main.querySelectorAll('[data-muro]').forEach(b => { b.onclick = e => { e.stopPropagation(); muroUI(b.dataset.muro); }; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); muroUI(b.dataset.muro); } }; });
   main.querySelectorAll('[data-des]').forEach(b => b.onclick = () => editarDesembolsoUI(P.desembolsos[b.dataset.des - 1]));
   document.getElementById('mover').onclick = () => moverDineroUI();
   const cm = document.getElementById('convMover'); if (cm) cm.onclick = () => { const p = P.partidas.find(x => x.categoria === 'Conversatorio'); moverDineroUI('', p ? p.id : ''); };
@@ -2024,7 +2001,52 @@ function moverDineroUI(origenKey, destinoId) {
   pintar();
 }
 
-function cotizacionUI(p, c) {
+const ITEMS_MURO = ['Equipo de altura', 'Pintura y materiales', 'Pasajes', 'Hospedaje', 'Honorario'];
+function murosLista(P) {
+  const cots = id => (P.cotizaciones || []).filter(c => c.partida === id && c.estado !== 'Rechazada');
+  const m = p => { const cs = cots(p.id), tipos = new Set(cs.map(c => c.tipo));
+    return { id: p.id, nombre: p.categoria === 'Fachadas' ? p.proveedor : 'Murales de calle', base: p.presupuesto, cotizado: cs.reduce((t, c) => t + c.monto, 0), pagado: p.pagado, libre: libreDe(p),
+             avance: p.categoria === 'Fachadas' ? ITEMS_MURO.filter(t => tipos.has(t)).length + ' de ' + ITEMS_MURO.length : '4 paredes' }; };
+  return P.partidas.filter(p => p.categoria === 'Fachadas' && p.presupuesto).map(m).concat(P.partidas.filter(p => p.categoria === 'Murales de calle' && p.presupuesto).slice(0, 1).map(m));
+}
+function reservasMuros(P) {
+  const suma = f => P.partidas.filter(f).reduce((t, p) => t + libreDe(p), 0);
+  return [{ nombre: 'de fachadas', monto: suma(p => p.categoria === 'Reserva de fachadas') }, { nombre: 'de calle', monto: suma(p => p.categoria === 'Reserva de murales de calle') },
+          { nombre: 'general', monto: suma(p => p.grupo === 'Muros' && !['Fachadas', 'Reserva de fachadas', 'Murales de calle', 'Reserva de murales de calle'].includes(p.categoria)) }].filter(r => r.monto);
+}
+function muroUI(id, mensaje) {
+  const P = PRES, p = P.partidas.find(x => x.id === id);
+  const fach = p.categoria === 'Fachadas', nombre = fach ? p.proveedor : 'Murales de calle';
+  const r = fach ? P.partidas.find(x => x.categoria === 'Reserva de fachadas' && String(x.concepto || '').indexOf(p.proveedor) >= 0) : null;
+  marcarNav('presupuesto');
+  app.innerHTML = cabecera(nombre, 'Presupuesto · ' + (fach ? 'Fachada' : 'Muros compartidos')) + '<main></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  const cs = (P.cotizaciones || []).filter(c => c.partida === id);
+  const tipos = ITEMS_MURO.concat([...new Set(cs.map(c => c.tipo))].filter(t => !ITEMS_MURO.includes(t)));
+  const color = { 'Por aprobar': '#B33A00', 'Aprobada': '#000', 'Pagada': '#5E5E5E', 'Rechazada': '#949494' };
+  const item = t => { const xs = cs.filter(c => c.tipo === t), vivos = xs.filter(c => c.estado !== 'Rechazada');
+    return `<div style="padding:10px 0;border-top:1px solid #E2E2E2"><div class="fila" style="justify-content:space-between;gap:10px;align-items:baseline">
+      <span style="font-size:14px;${vivos.length ? '' : 'color:#5E5E5E'}">${vivos.length ? '<span style="color:#FF4800">✓</span>' : '<span style="color:#B8B8B8">○</span>'} ${esc(t)}</span>
+      ${xs.length ? '' : `<button class="enlace" data-nt="${esc(t)}" style="font-size:13px">+ cotizar</button>`}</div>
+      ${xs.map(c => `<div class="fila click" data-cot="${esc(c.id)}" role="button" tabindex="0" style="justify-content:space-between;gap:10px;padding:4px 0 0 20px;cursor:pointer"><span class="sub" style="font-size:12px;${c.estado === 'Rechazada' ? 'text-decoration:line-through' : ''}">${esc(c.proveedor)} · ${esc(c.id)}</span><span style="font-size:14px;white-space:nowrap;${c.estado === 'Rechazada' ? 'text-decoration:line-through;color:#949494' : ''}">${fUSD(c.monto)} <span style="font-size:11px;color:${color[c.estado] || '#000'}">· ${esc(c.estado.toLowerCase())}</span></span></div>`).join('')}
+      ${xs.length ? `<div style="padding-left:20px"><button class="enlace" data-nt="${esc(t)}" style="font-size:12px">+ otra cotización</button></div>` : ''}</div>`; };
+  const kpi = (t, v, rojo) => `<div><div class="sub" style="font-size:12px">${t}</div><div class="big" style="${rojo ? 'color:#B33A00' : ''}">${fUSD(v)}</div></div>`;
+  main.innerHTML = `${mensaje ? `<div class="ok">${esc(mensaje)}</div>` : ''}<div class="grid2e"><div class="tarjeta">
+      <div class="sub">${esc(String(p.concepto || '').replace(/^Fachada · /, ''))}</div>
+      <div class="kpis k3" style="gap:10px;margin:6px 0 4px">${kpi('Para el muro', p.presupuesto)}${kpi('Libre', libreDe(p), true)}${r ? kpi('Reserva', libreDe(r)) : kpi('Pagado', p.pagado)}</div>
+      <div class="sub" style="font-size:12px;margin-top:6px">Qué cubre el muro</div>${tipos.map(item).join('')}
+      <div class="fila" style="justify-content:flex-start;gap:18px;margin-top:12px"><button class="enlace" id="mMover" style="font-size:13px">Mover dinero</button><button class="enlace" id="mEditar" style="font-size:13px">Editar muro</button></div></div>
+    <div style="display:flex;flex-direction:column;gap:12px"><div class="sub" style="font-size:12px">Toca una cotización para ver su desglose, el PDF y cambiar el estado. Lo cotizado sale de lo asignado al muro; el total del festival no cambia.</div>
+      <button class="enlace" id="volver">Volver al presupuesto</button></div></div>`;
+  const $ = x => document.getElementById(x);
+  main.querySelectorAll('[data-nt]').forEach(b => b.onclick = () => cotizacionUI(p, null, b.dataset.nt));
+  main.querySelectorAll('[data-cot]').forEach(b => { const go = () => cotizacionUI(p, cs.find(c => c.id === b.dataset.cot)); b.onclick = go; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+  $('mMover').onclick = () => moverDineroUI(p.id);
+  $('mEditar').onclick = () => editarPartidaUI(p);
+  $('volver').onclick = () => { PRES_GRUPO = 'Muros'; verPresupuesto(); };
+}
+function cotizacionUI(p, c, tipoIni) {
   marcarNav('presupuesto');
   const muro = p.categoria === 'Fachadas' ? p.proveedor : (p.concepto || p.categoria);
   app.innerHTML = cabecera(c ? c.id + ' · ' + muro : 'Agregar cotización · ' + muro, 'Presupuesto · ' + (p.categoria === 'Fachadas' ? 'Fachada' : 'Muro')) + '<main></main>';
@@ -2037,7 +2059,7 @@ function cotizacionUI(p, c) {
       ${c ? `<div class="sub">${esc(c.tipo)} · ${esc(c.proveedor)} · registrada el ${esc(c.fecha)}${c.archivo ? ` · <a href="${esc(c.archivo)}" target="_blank">ver archivo</a>` : ''}${c.egreso ? ' · ' + esc(c.egreso) : ''}</div>
         <div><label for="ce">Estado</label><select id="ce" ${pagada ? 'disabled' : ''}>${(pagada ? ['Pagada'] : ['Por aprobar', 'Aprobada', 'Rechazada']).map(e => `<option ${e === c.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>
           <div class="sub" style="font-size:12px;margin-top:4px">Si la rechazas, el monto vuelve a quedar libre en el muro.</div></div>` :
-      `<div><label for="ct">Qué es</label><select id="ct">${tipos.map(t => `<option>${t}</option>`).join('')}</select></div>
+      `<div><label for="ct">Qué es</label><select id="ct">${tipos.map(t => `<option ${t === tipoIni ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div><label for="cp">Proveedor</label><input id="cp" placeholder="Ej.: Tecnosimex"></div>
         <div><label for="cd">Detalle (opcional)</label><input id="cd" placeholder="Ej.: Genie Z-45/25 · 7 días + transporte"></div>`}
       <div><label for="cm">Monto (USD)</label><input id="cm" type="number" inputmode="decimal" min="0" step="0.01" value="${c ? c.monto : ''}" ${pagada ? 'disabled' : ''}></div>
@@ -2060,14 +2082,14 @@ function cotizacionUI(p, c) {
   };
   if (!pagada) { $('cm').oninput = pintar; if (c) $('ce').onchange = pintar; }
   pintar();
-  $('volver').onclick = () => { PRES_GRUPO = 'Muros'; verPresupuesto(); };
+  $('volver').onclick = () => muroUI(p.id);
   if ($('pagar')) $('pagar').onclick = () => { GASTO_PRE = { origen: p.id, monto: c.monto, concepto: c.tipo + ' · ' + c.proveedor + (c.detalle ? ' · ' + c.detalle : ''), cotizacion: c.id }; PAG_TAB = 'historial'; verPagos('historial'); };
   if ($('ok')) $('ok').onclick = async function () {
     const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
     try {
       if (c) PRES = await srv('editarCotizacion', TOKEN, c.id, { estado: $('ce').value, monto: $('cm').value, nota: $('cn').value });
       else { const archivo = await leerArchivo($('ca')); PRES = await srv('agregarCotizacion', TOKEN, { partida: p.id, tipo: $('ct').value, proveedor: $('cp').value, detalle: $('cd').value, monto: $('cm').value, nota: $('cn').value }, archivo); }
-      PRES_GRUPO = 'Muros'; app.innerHTML = cabecera('Presupuesto', 'Solo Isis y Ronald') + '<main></main>'; pintarPresupuesto(c ? 'Cotización actualizada.' : 'Cotización reservada en el muro.');
+      muroUI(p.id, c ? 'Cotización actualizada.' : 'Cotización reservada en el muro.');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = c ? 'Guardar' : 'Reservar en el muro'; }
   };
 }
