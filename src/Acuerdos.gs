@@ -267,6 +267,24 @@ function marcarCuotaPagada_(idSolicitud, enlace) {
   }
 }
 
+/** Abono parcial de una cuota: la cuota queda con lo que falta y se agrega una fila con el abono pagado. */
+function registrarAbonoCuota_(idSolicitud, abono, resto, enlace) {
+  const h = hoja_('Cuotas');
+  const n = h.getLastRow() - 1;
+  if (n < 1) return;
+  const filas = h.getRange(2, 1, n, 8).getValues();
+  for (let i = 0; i < filas.length; i++) {
+    if (filas[i][5] !== idSolicitud) continue;
+    const f = filas[i], montoAntes = Number(f[4]) || (abono + resto), pct = Number(f[2]) || 0;
+    const pctAbono = Math.round(pct * abono / montoAntes * 10000) / 10000;
+    h.getRange(i + 2, 3).setValue(Math.round((pct - pctAbono) * 10000) / 10000);
+    h.getRange(i + 2, 5).setValue(resto);
+    const k = filas.filter(function (x) { return String(x[5]).indexOf(idSolicitud + '-A') === 0; }).length + 1;
+    h.getRange(h.getLastRow() + 1, 1, 1, 8).setValues([[f[0], f[1] + ' · abono ' + k, pctAbono, new Date(), abono, idSolicitud + '-A' + k, 'Pagada', enlace]]);
+    return;
+  }
+}
+
 /** Pasa a "Aprobada" las cuotas programadas cuya fecha ya llegó. */
 function activarCuotasDelDia_() {
   const h = hoja_('Solicitudes');

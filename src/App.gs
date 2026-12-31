@@ -259,6 +259,10 @@ function registrarPago(token, id, pago, archivo) {
   const s = leerFila_(hoja_('Solicitudes'), filaSolicitud_(id));
   if (s.estado !== 'Aprobada') throw new Error('Esta solicitud no está aprobada o ya se pagó.');
   const esCuota = s.tipo === TIPO_CUOTA;
+  const monto = pago.monto === undefined || pago.monto === '' ? s.monto : Math.round(Number(pago.monto) * 100) / 100;
+  if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
+  if (monto > s.monto + 0.001) throw new Error('No puede ser mayor que lo que falta por pagar (' + s.monto + ' USD).');
+  const abono = monto < s.monto - 0.001, resto = Math.round((s.monto - monto) * 100) / 100;
 
   const egr = siguienteEgreso_();
   const enlace = guardarEgreso_(archivo, egr, new Date(), (s.proveedor || s.item) + ' ' + String(s.descripcion || '').split(' · ')[0], s.categoria || 'Sin categoría');
@@ -267,25 +271,33 @@ function registrarPago(token, id, pago, archivo) {
     const fila = primeraFilaLibrePagos_(pagos);
     // Columnas con fórmula (C, H, L, M) no se tocan.
     pagos.getRange(fila, 1, 1, 2).setValues([[new Date(), s.item]]);              // A Fecha, B Partida
-    pagos.getRange(fila, 4, 1, 4).setValues([['Salida', s.monto, pago.forma, usaTasa ? tasa : '']]); // D–G
-    pagos.getRange(fila, 9, 1, 3).setValues([[s.aprobo || yo.correo, enlace, 'Solicitud ' + s.id + ' · ' + s.descripcion]]); // I–K
+    pagos.getRange(fila, 4, 1, 4).setValues([['Salida', monto, pago.forma, usaTasa ? tasa : '']]); // D–G
+    pagos.getRange(fila, 9, 1, 3).setValues([[s.aprobo || yo.correo, enlace, (abono ? 'Abono · ' : '') + 'Solicitud ' + s.id + ' · ' + s.descripcion]]); // I–K
     if (Number(pago.comision) > 0) pagos.getRange(fila, 14).setValue(Number(pago.comision)); // N
     pagos.getRange(fila, 15).setValue('EGR ' + egr); // O
     const hs = hoja_('Solicitudes');
-    hs.getRange(filaSolicitud_(id), S.ESTADO).setValue('Pagada');
-    if (esCuota) marcarCuotaPagada_(id, enlace);
+    if (abono) {
+      // Abono: la solicitud sigue aprobada por lo que falta y queda nota del abono.
+      const fs = filaSolicitud_(id), nota = String(hs.getRange(fs, S.NOTA).getValue() || '');
+      hs.getRange(fs, S.MONTO).setValue(resto);
+      hs.getRange(fs, S.NOTA).setValue((nota ? nota + ' · ' : '') + 'Abono de ' + monto + ' USD el ' + Utilities.formatDate(new Date(), 'America/Caracas', 'dd/MM/yyyy') + ' (EGR ' + egr + ')');
+      if (esCuota) registrarAbonoCuota_(id, monto, resto, enlace);
+    } else {
+      hs.getRange(filaSolicitud_(id), S.ESTADO).setValue('Pagada');
+      if (esCuota) marcarCuotaPagada_(id, enlace);
+    }
   });
   if (esCuota) {
     try {
       MailApp.sendEmail({ to: s.correo, name: 'Glifos · Producción', subject: 'Glifos · Recibiste un pago',
-        body: 'Hola, ' + s.proveedor + '.\n\nSe registró el pago de tu ' + s.descripcion.split(' · ')[0].toLowerCase() +
-          ' por ' + s.monto + ' USD (' + pago.forma + ').\nTe adjuntamos el comprobante.\n\nGlifos · Producción',
+        body: 'Hola, ' + s.proveedor + '.\n\nSe registró ' + (abono ? 'un abono a' : 'el pago de') + ' tu ' + s.descripcion.split(' · ')[0].toLowerCase() +
+          ' por ' + monto + ' USD (' + pago.forma + ').' + (abono ? ' Quedan ' + resto + ' USD pendientes de esta cuota.' : '') + '\nTe adjuntamos el comprobante.\n\nGlifos · Producción',
         attachments: [Utilities.newBlob(Utilities.base64Decode(archivo.base64), archivo.mime || 'application/octet-stream',
           'Comprobante ' + (archivo.name || 'pago'))] });
     } catch (e) { console.warn('No se pudo avisar el pago: ' + e.message); }
   } else {
     avisar_([s.correo], 'Glifos · Pago registrado: ' + s.item,
-      'Se pagó la solicitud ' + s.id + ' por ' + s.monto + ' USD (' + pago.forma + ').');
+      (abono ? 'Se abonaron ' + monto + ' USD a la solicitud ' + s.id + '. Quedan ' + resto + ' USD.' : 'Se pagó la solicitud ' + s.id + ' por ' + monto + ' USD') + ' (' + pago.forma + ').');
   }
   return { ok: true };
 }

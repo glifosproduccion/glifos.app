@@ -1075,6 +1075,8 @@ function formularioPago(s, formas) {
       <div style="font-size:14px"><b>Pagar a:</b> ${esc(s.proveedor || '—')}${s.metodo ? ' · ' + esc(s.metodo) : ''}</div>
       ${s.datosPago ? `<div style="font-size:14px">${esc(s.datosPago)}</div>` : ''}
       ${s.factura ? `<a href="${esc(s.factura)}" target="_blank" style="font-size:14px">Ver factura</a>` : ''}</div>
+    <div><label for="montoP">Monto a pagar (USD)</label><input id="montoP" type="number" inputmode="decimal" min="0" step="0.01" value="${s.monto}">
+      <div class="sub" id="montoNota" style="font-size:12px;margin-top:4px">Si pagas menos, queda como abono y el resto sigue pendiente.</div></div>
     <div><label for="forma">Forma de pago</label><select id="forma">${formas.map(f => `<option>${esc(f)}</option>`).join('')}</select></div>
     <div class="dos" id="bloqueTasa">
       <div><label for="tasa">Tasa (Bs por USD)</label><input id="tasa" type="number" inputmode="decimal" step="0.01"></div>
@@ -1090,19 +1092,24 @@ function formularioPago(s, formas) {
   pintarTasas(document.getElementById('tasasCaja'), v => { tasa.value = v; tasa.dispatchEvent(new Event('input')); });
   const sugerida = formas.find(f => s.metodo && f.indexOf(s.metodo) === 0);
   if (sugerida) forma.value = sugerida;
+  const montoP = document.getElementById('montoP');
   const actualizar = () => {
-    const usa = forma.value.indexOf('Bolívares') === 0 || forma.value === 'USDT (Binance)';
+    const usa = forma.value.indexOf('Bolívares') === 0 || forma.value === 'USDT (Binance)', m = Number(montoP.value) || 0;
     document.getElementById('bloqueTasa').classList.toggle('oculto', !usa);
-    document.getElementById('bs').textContent = usa && tasa.value ? usd(s.monto * Number(tasa.value)) + ' Bs' : '—';
+    document.getElementById('bs').textContent = usa && tasa.value ? usd(m * Number(tasa.value)) + ' Bs' : '—';
+    const nota = document.getElementById('montoNota');
+    if (m > s.monto + 0.001) { nota.textContent = 'No puede ser mayor que ' + usd(s.monto) + ' USD.'; nota.style.color = '#B33A00'; }
+    else if (m > 0 && m < s.monto - 0.001) { nota.textContent = 'Abono de ' + usd(m) + ' USD (' + Math.round(m / s.monto * 100) + '%). Quedan ' + usd(Math.round((s.monto - m) * 100) / 100) + ' USD pendientes en esta misma cuota.'; nota.style.color = '#000'; }
+    else { nota.textContent = 'Si pagas menos, queda como abono y el resto sigue pendiente.'; nota.style.color = ''; }
   };
-  forma.onchange = actualizar; tasa.oninput = actualizar; actualizar();
+  forma.onchange = actualizar; tasa.oninput = actualizar; montoP.oninput = actualizar; actualizar();
   document.getElementById('volver').onclick = () => verPagos('pagar');
   document.getElementById('guardar').onclick = async function () {
     const err = document.getElementById('err'); err.classList.add('oculto');
     this.disabled = true; this.textContent = 'Guardando…';
     try {
       const archivo = await leerArchivo(document.getElementById('comp'));
-      await srv('registrarPago', TOKEN, s.id, { forma: forma.value, tasa: tasa.value, comision: document.getElementById('com').value }, archivo);
+      await srv('registrarPago', TOKEN, s.id, { forma: forma.value, tasa: tasa.value, comision: document.getElementById('com').value, monto: montoP.value }, archivo);
       arrancarSilencioso('pagar');
     } catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar pago'; }
   };
