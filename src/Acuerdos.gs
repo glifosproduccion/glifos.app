@@ -90,6 +90,11 @@ function crearAcuerdo(token, d) {
   const monto = Number(d.monto);
   if (!(monto > 0)) throw new Error('El monto debe ser mayor que cero.');
   const plan = validarPlan_(d);
+  const pPart = leerPartidas_().filter(function (x) { return x.nombre === d.partida; })[0];
+  if (pPart && /negociaci/i.test(String(pPart.estado || ''))) throw new Error('El monto de esta partida está en negociación. Ciérralo primero en Por enviar.');
+  if (pPart && CATS_MURO_.indexOf(pPart.categoria) < 0 && Math.abs(pPart.comprometido - monto) > 0.001) {
+    conBloqueo_(function () { fijarComprometido_(yo, pPart, monto, 'Acuerdo de ' + String(d.nombre).trim() + ' por ' + monto + ' USD'); });
+  }
 
   const abierto = leerAcuerdos_().filter(function (a) { return a.correo === correo && a.estado === 'Enviado'; })[0];
   if (abierto) throw new Error('Esta persona ya tiene un acuerdo enviado sin confirmar (' + abierto.id + '). Anúlalo o reenvíalo.');
@@ -514,7 +519,7 @@ function leerPartidas_() {
   return hoja_('Partidas').getRange(5, 1, 33, 16).getValues().map(function (f, i) {
     return { fila: i + 5, id: f[0], grupo: f[1], categoria: f[2], responsable: f[3], concepto: f[4], proveedor: f[5],
              presupuesto: Number(f[6]) || 0, comprometido: Number(f[7]) || 0, pagado: Number(f[8]) || 0,
-             libre: Number(f[10]) || 0, condicion: f[11], nombre: f[14] };
+             libre: Number(f[10]) || 0, condicion: f[11], estado: f[12], nombre: f[14] };
   }).filter(function (p) { return p.id; });
 }
 
@@ -526,8 +531,43 @@ function acuerdosPorEnviar(token) {
   return leerPartidas_().filter(function (p) { return p.comprometido - (cot[p.id] || 0) > 0.001 && p.nombre && !tienen[p.nombre]; })
     .map(function (p) {
       return { id: p.id, grupo: p.grupo, categoria: p.categoria, concepto: p.concepto, proveedor: p.proveedor,
-               monto: p.comprometido, condicion: p.condicion, partida: p.nombre, plan: planSugerido_(p.condicion) };
+               monto: p.comprometido, condicion: p.condicion, partida: p.nombre, plan: planSugerido_(p.condicion),
+               negociacion: /negociaci/i.test(String(p.estado || '')), presupuesto: p.presupuesto };
     });
+}
+
+try { API_PUBLICA.push('cambiarMontoPartida'); } catch (e) {}
+const CATS_MURO_ = ['Fachadas', 'Reserva de fachadas', 'Murales de calle', 'Reserva de murales de calle', 'Reserva general de murales'];
+/** Cambia lo comprometido de una partida (y su presupuesto para que calce). La diferencia sale de o vuelve a Por repartir. */
+function fijarComprometido_(yo, p, monto, motivo) {
+  if (CATS_MURO_.indexOf(p.categoria) >= 0) throw new Error('En los muros lo comprometido sale de las cotizaciones.');
+  if (monto < p.pagado - 0.001) throw new Error('Ya se pagaron ' + p.pagado + ' USD de esta partida; el monto no puede ser menor.');
+  const ps = leerPartidas_(), pr = ps.filter(function (x) { return x.categoria === 'Por repartir'; })[0];
+  const delta = Math.round((monto - p.presupuesto) * 100) / 100;
+  if (delta > 0.001) {
+    if (!pr || delta > pr.presupuesto + 0.001) throw new Error('Por repartir solo tiene ' + (pr ? pr.presupuesto : 0) + ' USD. Mueve dinero desde otra partida.');
+    ajustarPresupuesto_(p.fila, delta); ajustarPresupuesto_(pr.fila, -delta);
+    registrarMovimiento_(yo, pr.id + ' · Por repartir', p.id + ' · ' + (p.proveedor || p.categoria), delta, motivo);
+  } else if (delta < -0.001 && pr) {
+    ajustarPresupuesto_(p.fila, delta); ajustarPresupuesto_(pr.fila, -delta);
+    registrarMovimiento_(yo, p.id + ' · ' + (p.proveedor || p.categoria), pr.id + ' · Por repartir', -delta, motivo);
+  }
+  hoja_('Partidas').getRange(p.fila, 8).setValue(monto);
+}
+
+function cambiarMontoPartida(token, id, d) {
+  const yo = soloDireccion_(sesion_(token));
+  const monto = Math.round(Number(d.monto) * 100) / 100;
+  if (!(monto > 0)) throw new Error('Revisa el monto.');
+  conBloqueo_(function () {
+    const p = leerPartidas_().filter(function (x) { return x.id === id; })[0];
+    if (!p) throw new Error('No encontré la partida.');
+    const neg = !!d.negociacion;
+    fijarComprometido_(yo, p, monto, (neg ? 'En negociación: referencia ' : 'Monto cerrado: ') + monto + ' USD' + (d.motivo ? ' · ' + String(d.motivo).trim() : ''));
+    hoja_('Partidas').getRange(p.fila, 13).setValue(neg ? 'En negociación' : 'Preaprobado');
+  });
+  SpreadsheetApp.flush();
+  return acuerdosPorEnviar(token);
 }
 
 /* ───── Pagos ───── */

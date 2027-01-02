@@ -1532,6 +1532,38 @@ let ACU_TAB = 'enviar', ACU_OPC = null;
 const fUSD = x => usd(Math.round(Number(x) || 0));
 function kpi(t, v, s, dest) { return `<div class="caja kpi${dest ? ' dest' : ''}"><div class="cab"><span>${esc(t)}</span></div><div class="big">${v}</div><div class="sub" style="font-size:12px">${esc(s)}</div></div>`; }
 
+async function cambiarMontoUI(p, cerrar) {
+  marcarNav('acuerdos');
+  app.innerHTML = cabecera((cerrar ? 'Cerrar monto · ' : 'Cambiar monto · ') + (p.proveedor || p.concepto), 'Acuerdos · Por enviar') + '<main><div class="cargando">Cargando…</div></main>';
+  conectarSalir();
+  const main = app.querySelector('main');
+  let libre = null;
+  try { const P = await srv('presupuestoDatos', TOKEN); const pr = P.partidas.find(x => x.categoria === 'Por repartir'); libre = pr ? pr.presupuesto : 0; } catch (e) {}
+  main.innerHTML = `<div class="grid2e"><div class="tarjeta" style="gap:12px">
+      <div class="sub">${esc(p.concepto)} · ${esc(p.categoria)}</div>
+      <div><label for="cmM">Monto (USD)</label><input id="cmM" type="number" inputmode="decimal" min="0" step="0.01" value="${p.monto}"></div>
+      <div><label for="cmE">Estado</label><select id="cmE"><option value="cerrado" ${cerrar || !p.negociacion ? 'selected' : ''}>Cerrado · listo para acuerdo</option><option value="neg" ${!cerrar && p.negociacion ? 'selected' : ''}>En negociación (monto de referencia)</option></select></div>
+      <div><label for="cmN">Nota (opcional)</label><input id="cmN" placeholder="Ej.: propuesta de Andrés"></div></div>
+    <div style="display:flex;flex-direction:column;gap:14px"><div class="tarjeta" id="cmQ"></div><p class="alerta oculto" id="err"></p>
+      <button class="boton" id="ok">Guardar</button><button class="enlace" id="volver">Volver</button></div></div>`;
+  const $ = x => document.getElementById(x);
+  const pintar = () => {
+    const m = Number($('cmM').value) || 0, d = Math.round((m - p.presupuesto) * 100) / 100;
+    $('cmQ').innerHTML = `<h2>Así queda</h2><table class="tabla"><tr><th></th><th>Antes</th><th>Después</th></tr>
+      <tr><td>${esc(p.proveedor || 'Partida')}</td><td>${fUSD(p.presupuesto)}</td><td><b>${fUSD(m)}</b></td></tr>
+      ${libre !== null ? `<tr><td>Por repartir</td><td>${fUSD(libre)}</td><td>${fUSD(libre - d)}</td></tr>` : ''}</table>
+      <div class="sub" style="font-size:12px;margin-top:6px">${d > 0 ? 'Suben ' + fUSD(d) + ' sobre lo asignado: salen de Por repartir.' : d < 0 ? 'Bajan ' + fUSD(-d) + ': vuelven a Por repartir.' : 'Sin cambio en el presupuesto.'} El total del festival no cambia.</div>
+      ${libre !== null && d > libre + 0.001 ? '<div class="alerta">Por repartir no alcanza. Mueve dinero desde otra partida.</div>' : ''}`;
+  };
+  $('cmM').oninput = pintar; pintar();
+  $('volver').onclick = () => verAcuerdos();
+  $('ok').onclick = async function () {
+    const err = $('err'); err.classList.add('oculto'); this.disabled = true; this.textContent = 'Guardando…';
+    try { await srv('cambiarMontoPartida', TOKEN, p.id, { monto: $('cmM').value, negociacion: $('cmE').value === 'neg', motivo: $('cmN').value }); ACU_TAB = 'enviar'; verAcuerdos('Monto de ' + (p.proveedor || p.concepto) + ' actualizado.'); }
+    catch (e) { err.textContent = e.message; err.classList.remove('oculto'); this.disabled = false; this.textContent = 'Guardar'; }
+  };
+}
+
 async function verAcuerdos(mensaje) {
   marcarNav('acuerdos');
   app.innerHTML = cabecera('Acuerdos de pago', 'Solo Isis y Ronald') + '<main><div class="cargando">Cargando…</div></main>';
@@ -1542,10 +1574,11 @@ async function verAcuerdos(mensaje) {
   catch (e) { main.innerHTML = `<div class="alerta">${esc(e.message)}</div>`; return; }
   const env = lista.filter(a => a.estado === 'Enviado'), conf = lista.filter(a => a.estado === 'Confirmado'), anu = lista.filter(a => a.estado === 'Anulado');
   const tabs = [['enviar', 'Por enviar', porEnviar.length], ['esperando', 'Esperando', env.length], ['confirmados', 'Confirmados', conf.length], ['anulados', 'Anulados', anu.length]];
-  const totalPE = porEnviar.reduce((t, p) => t + p.monto, 0);
-  const filaPE = (p, i) => `<div class="it"><div><div class="t">${esc(p.proveedor || p.concepto)}</div><div class="sub">${esc(p.concepto)}</div></div>
-      <div class="sub">${esc(p.categoria)}${p.condicion ? '<br>' + esc(p.condicion) : ''}</div><div class="m">${fUSD(p.monto)}</div>
-      <button class="mini" data-prep="${i}">Preparar acuerdo</button></div>`;
+  const totalPE = porEnviar.filter(p => !p.negociacion).reduce((t, p) => t + p.monto, 0), totalNeg = porEnviar.filter(p => p.negociacion).reduce((t, p) => t + p.monto, 0);
+  const filaPE = (p, i) => `<div class="it"${p.negociacion ? ' style="background:#F2F2F2"' : ''}><div><div class="t">${esc(p.proveedor || p.concepto)}${p.negociacion ? ' <span style="font-size:11px;color:#B33A00;border:1px solid #B33A00;padding:1px 6px;margin-left:4px;font-weight:600">En negociación</span>' : ''}</div><div class="sub">${esc(p.concepto)}</div></div>
+      <div class="sub">${esc(p.categoria)}${p.condicion ? '<br>' + (p.negociacion ? 'Referencia: ' : '') + esc(p.condicion) : ''}</div>
+      <div class="m" style="text-align:right">${p.negociacion ? '<span style="color:#5E5E5E">~' + fUSD(p.monto) + '</span>' : fUSD(p.monto)}<br><button class="enlace" data-cm="${i}" style="font-size:11px;font-weight:400">cambiar monto</button></div>
+      ${p.negociacion ? `<button class="mini linea" data-cm="${i}" data-cerrar="1">Cerrar monto</button>` : `<button class="mini" data-prep="${i}">Preparar acuerdo</button>`}</div>`;
   const filaA = (a, i) => `<div class="it"><div><div class="t">${esc(a.nombre)}</div><div class="sub">${esc(a.cargo)} · ${esc(a.area)}</div></div>
       <div class="sub">${esc(a.correo)}<br>${a.estado === 'Confirmado' ? 'Confirmado ' + esc(a.confirmado) + (a.metodo ? ' · ' + esc(a.metodo) : '') : 'Enviado ' + esc(a.enviado)}</div>
       <div class="m">${fUSD(a.monto)}</div>
@@ -1554,7 +1587,7 @@ async function verAcuerdos(mensaje) {
         ${a.pdf ? `<a class="mini linea" style="text-decoration:none;display:flex;align-items:center" href="${esc(a.pdf)}" target="_blank">Ver PDF</a>` : ''}
         ${a.estado === 'Confirmado' ? (a.acceso ? '<span class="sub" style="font-size:12px;align-self:center">✓ Con acceso</span>' : `<button class="mini" data-acc="activar" data-i="${i}">Dar acceso</button>`) : ''}</div></div>`;
   const cuerpo = {
-    enviar: porEnviar.length ? `<div class="fila"><h2>Por enviar · ${fUSD(totalPE)} USD</h2><span class="sub" style="font-size:12px">Salen de Partidas: lo comprometido que todavía no tiene acuerdo</span></div>${porEnviar.map(filaPE).join('')}` : '<div class="sub">Todo lo comprometido ya tiene su acuerdo.</div>',
+    enviar: porEnviar.length ? `<div class="fila"><h2>Por enviar · ${fUSD(totalPE)} USD${totalNeg ? ` <span class="sub" style="font-size:12px;font-weight:400;text-transform:none">+ ${fUSD(totalNeg)} en negociación</span>` : ''}</h2><span class="sub" style="font-size:12px">Salen de Partidas: lo comprometido que todavía no tiene acuerdo</span></div>${porEnviar.map(filaPE).join('')}` : '<div class="sub">Todo lo comprometido ya tiene su acuerdo.</div>',
     esperando: env.length ? env.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">No hay acuerdos esperando confirmación.</div>',
     confirmados: conf.length ? conf.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">Todavía no hay acuerdos confirmados.</div>',
     anulados: anu.length ? anu.map(a => filaA(a, lista.indexOf(a))).join('') : '<div class="sub">No hay acuerdos anulados.</div>'
@@ -1567,6 +1600,7 @@ async function verAcuerdos(mensaje) {
   main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ACU_TAB = b.dataset.tab; verAcuerdos(); });
   document.getElementById('nuevo').onclick = () => prepararAcuerdo(null);
   main.querySelectorAll('[data-prep]').forEach(b => b.onclick = () => prepararAcuerdo(porEnviar[b.dataset.prep]));
+  main.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => cambiarMontoUI(porEnviar[b.dataset.cm], !!b.dataset.cerrar));
   main.querySelectorAll('[data-acc]').forEach(b => b.onclick = async function () {
     const a = lista[this.dataset.i];
     if (this.dataset.acc === 'copiar') {
